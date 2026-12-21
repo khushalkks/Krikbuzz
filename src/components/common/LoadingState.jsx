@@ -1,7 +1,7 @@
 export function LoadingSkeleton({ className = '' }) {
   return (
     <div
-      className={`animate-pulse rounded-xl bg-slate-800/70 ${className}`}
+      className={`animate-pulse rounded-xl bg-slate-200/80 ${className}`}
       aria-hidden="true"
     />
   );
@@ -9,7 +9,7 @@ export function LoadingSkeleton({ className = '' }) {
 
 export function MatchCardSkeleton() {
   return (
-    <div className="rounded-2xl border border-slate-800/90 bg-[#111B2B] p-5 space-y-4">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-soft">
       <div className="flex items-center justify-between">
         <LoadingSkeleton className="h-4 w-32" />
         <LoadingSkeleton className="h-5 w-14 rounded-full" />
@@ -37,7 +37,7 @@ export function MatchCardSkeleton() {
 
 export function HeroSkeleton() {
   return (
-    <div className="rounded-3xl border border-slate-800/90 bg-[#111B2B] p-6 sm:p-8 space-y-6">
+    <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6 shadow-soft">
       <div className="flex items-center justify-between">
         <LoadingSkeleton className="h-6 w-56" />
         <LoadingSkeleton className="h-6 w-24 rounded-full" />

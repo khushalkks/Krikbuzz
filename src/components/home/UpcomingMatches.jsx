@@ -11,22 +11,20 @@ import { TeamFlag } from '../common/TeamFlag';
 export function UpcomingMatches({ matches, isLoading, error, onRetry }) {
   return (
     <section aria-labelledby="upcoming-matches-heading" className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#22C55E]/15 text-[#22C55E]">
-            <Calendar className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div>
-            <h2
-              id="upcoming-matches-heading"
-              className="font-display text-xl font-bold text-[#F8FAFC]"
-            >
-              Upcoming Fixtures
-            </h2>
-            <p className="text-xs text-[#94A3B8]">
-              Next international & franchise clashes
-            </p>
-          </div>
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+          <Calendar className="h-4 w-4" aria-hidden="true" />
+        </div>
+        <div>
+          <h2
+            id="upcoming-matches-heading"
+            className="font-display text-xl font-bold text-[#0F172A]"
+          >
+            Upcoming <span className="editorial-italic text-2xl text-[#16A34A]">Fixtures</span>
+          </h2>
+          <p className="text-xs text-[#475569]">
+            Next international and franchise clashes on deck
+          </p>
         </div>
       </div>
 
@@ -68,33 +66,33 @@ export function UpcomingMatches({ matches, isLoading, error, onRetry }) {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <Badge variant="neutral">{fixture.format}</Badge>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#22C55E]/10 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#22C55E]">
+                    <Badge variant="ocean">{fixture.format}</Badge>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#16A34A]">
                       <Clock className="h-3 w-3" aria-hidden="true" />
                       {fixture.countdown}
                     </span>
                   </div>
 
-                  <p className="mt-2.5 line-clamp-1 text-xs font-medium text-[#94A3B8]">
+                  <p className="mt-2.5 line-clamp-1 text-xs font-semibold text-[#475569]">
                     {fixture.series}
                   </p>
 
-                  <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-slate-800/80 bg-[#080E19]/60 px-3 py-3">
+                  <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-[#F8FAFC] px-3 py-3">
                     <div className="flex items-center gap-2">
                       <TeamFlag
                         flagCode={fixture.homeTeam.flagCode}
                         code={fixture.homeTeam.code}
                         size="sm"
                       />
-                      <span className="font-display text-sm font-bold text-[#F8FAFC]">
+                      <span className="font-display text-sm font-bold text-[#0F172A]">
                         {fixture.homeTeam.code}
                       </span>
                     </div>
-                    <span className="text-[11px] font-semibold uppercase text-[#94A3B8]">
+                    <span className="editorial-italic text-sm text-[#64748B]">
                       vs
                     </span>
                     <div className="flex items-center gap-2">
-                      <span className="font-display text-sm font-bold text-[#F8FAFC]">
+                      <span className="font-display text-sm font-bold text-[#0F172A]">
                         {fixture.awayTeam.code}
                       </span>
                       <TeamFlag
@@ -106,12 +104,12 @@ export function UpcomingMatches({ matches, isLoading, error, onRetry }) {
                   </div>
                 </div>
 
-                <div className="mt-4 space-y-1.5 border-t border-slate-800/80 pt-3 text-xs text-[#94A3B8]">
-                  <p className="font-medium text-[#F8FAFC]">
+                <div className="mt-4 space-y-1.5 border-t border-slate-200/80 pt-3 text-xs text-[#475569]">
+                  <p className="font-semibold text-[#0F172A]">
                     {fixture.startTimeLabel}
                   </p>
                   <p className="flex items-center gap-1.5 truncate">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" aria-hidden="true" />
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0284C7]" aria-hidden="true" />
                     <span className="truncate">{fixture.venue}</span>
                   </p>
                 </div>

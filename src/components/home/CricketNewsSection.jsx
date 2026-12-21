@@ -30,17 +30,17 @@ export function CricketNewsSection({
   return (
     <section aria-labelledby="cricket-news-heading" className="space-y-4">
       <div className="flex items-center gap-2.5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#8B5CF6]/15 text-[#C4B5FD]">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-[#7C3AED]">
           <Newspaper className="h-4 w-4" aria-hidden="true" />
         </div>
         <div>
           <h2
             id="cricket-news-heading"
-            className="font-display text-xl font-bold text-[#F8FAFC]"
+            className="font-display text-xl font-bold text-[#0F172A]"
           >
-            Latest Cricket News
+            Editorial <span className="editorial-italic text-2xl text-[#7C3AED]">Dispatches</span>
           </h2>
-          <p className="text-xs text-[#94A3B8]">
+          <p className="text-xs text-[#475569]">
             Match reports, tactical breakdowns, and analytics briefings
           </p>
         </div>
@@ -83,7 +83,7 @@ export function CricketNewsSection({
                 className="flex h-full flex-col justify-between overflow-hidden"
               >
                 <div
-                  className={`h-2 w-full bg-gradient-to-r ${article.accent}`}
+                  className={`h-1.5 w-full bg-gradient-to-r ${article.accent}`}
                   aria-hidden="true"
                 />
                 <div className="flex flex-1 flex-col justify-between p-5">
@@ -93,29 +93,33 @@ export function CricketNewsSection({
                         variant={
                           article.category === 'BROADCAST TECH'
                             ? 'secondary'
-                            : 'primary'
+                            : article.category === 'TOURNAMENT'
+                              ? 'warning'
+                              : article.category === 'MATCH REPORT'
+                                ? 'ocean'
+                                : 'primary'
                         }
                       >
                         {article.category}
                       </Badge>
-                      <span className="inline-flex items-center gap-1 text-xs text-[#94A3B8]">
+                      <span className="inline-flex items-center gap-1 text-xs text-[#64748B]">
                         <Clock className="h-3 w-3" aria-hidden="true" />
                         {article.publishedAt}
                       </span>
                     </div>
 
-                    <h3 className="mt-3 font-display text-lg font-bold leading-snug text-[#F8FAFC]">
+                    <h3 className="mt-3 font-display text-lg font-bold leading-snug text-[#0F172A]">
                       {article.title}
                     </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
+                    <p className="mt-2 text-sm leading-relaxed text-[#475569]">
                       {article.summary}
                     </p>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs text-[#94A3B8]">
+                  <div className="mt-4 flex items-center justify-between border-t border-slate-200/80 pt-3 text-xs text-[#64748B]">
                     <span>By {article.author}</span>
-                    <span className="inline-flex items-center gap-1 font-medium text-[#F8FAFC]">
-                      <BookOpen className="h-3.5 w-3.5 text-[#22C55E]" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#0F172A]">
+                      <BookOpen className="h-3.5 w-3.5 text-[#16A34A]" aria-hidden="true" />
                       {article.readTime}
                     </span>
                   </div>

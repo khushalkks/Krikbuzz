@@ -5,11 +5,12 @@ export function Badge({
   className = '',
 }) {
   const variants = {
-    live: 'bg-red-500/15 text-red-400 border-red-500/35',
-    primary: 'bg-[#22C55E]/15 text-[#22C55E] border-[#22C55E]/35',
-    secondary: 'bg-[#8B5CF6]/15 text-[#C4B5FD] border-[#8B5CF6]/35',
-    warning: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-    neutral: 'bg-slate-800/80 text-[#94A3B8] border-slate-700/70',
+    live: 'bg-rose-50 text-rose-700 border-rose-200',
+    primary: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    secondary: 'bg-violet-50 text-violet-700 border-violet-200',
+    ocean: 'bg-sky-50 text-sky-700 border-sky-200',
+    warning: 'bg-amber-50 text-amber-700 border-amber-200',
+    neutral: 'bg-slate-100 text-slate-600 border-slate-200',
   };
 
   return (
@@ -18,8 +19,8 @@ export function Badge({
     >
       {pulse && (
         <span className="relative flex h-2 w-2" aria-hidden="true">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-500" />
         </span>
       )}
       {children}

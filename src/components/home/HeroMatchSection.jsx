@@ -36,47 +36,36 @@ export function HeroMatchSection({ match, isLoading, error, onRetry }) {
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: DESIGN_TOKENS.motion.easeOut }}
-      className="relative overflow-hidden rounded-3xl border border-slate-800/90 bg-gradient-to-br from-[#132036] via-[#111B2B] to-[#0B1220] p-5 shadow-broadcast sm:p-7 lg:p-8"
+      className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-gradient-to-br from-emerald-50/75 via-white to-sky-50/75 p-5 shadow-elevated sm:p-7"
     >
-      {/* Ambient studio glow */}
-      <div
-        className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#22C55E]/10 blur-3xl"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-[#8B5CF6]/10 blur-3xl"
-        aria-hidden="true"
-      />
-
-      <div className="relative z-10 space-y-6">
+      <div className="relative z-10 space-y-5">
         {/* Top Meta Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant="live" pulse>
-              Live Broadcast
+              Live Spotlight
             </Badge>
-            <Badge variant="neutral">{match.format}</Badge>
-            <span className="text-xs font-medium text-[#94A3B8] sm:text-sm">
+            <Badge variant="ocean">{match.format}</Badge>
+            <span className="text-xs font-semibold text-[#475569] sm:text-sm">
               {match.series}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 text-xs text-[#94A3B8]">
-            <MapPin className="h-3.5 w-3.5 text-[#22C55E]" aria-hidden="true" />
+          <div className="flex items-center gap-1.5 text-xs font-medium text-[#475569]">
+            <MapPin className="h-3.5 w-3.5 text-[#16A34A]" aria-hidden="true" />
             <span>{match.venue}</span>
           </div>
         </div>
 
         {/* Main Scoreboard Grid */}
-        <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
-          {/* Teams & Scores */}
+        <div className="grid gap-5 lg:grid-cols-12 lg:items-center">
           <div className="space-y-4 lg:col-span-7">
-            <h1 id="featured-match-heading" className="sr-only">
+            <h2 id="featured-match-heading" className="sr-only">
               Featured Live Match: {homeTeam.name} vs {awayTeam.name}
-            </h1>
+            </h2>
 
             <div className="grid gap-3 sm:grid-cols-2">
               {/* Batting Team */}
-              <div className="rounded-2xl border border-[#22C55E]/30 bg-[#080E19]/70 p-4">
+              <div className="rounded-2xl border border-emerald-200 bg-white/95 p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <TeamFlag
@@ -86,26 +75,26 @@ export function HeroMatchSection({ match, isLoading, error, onRetry }) {
                     />
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <span className="font-display text-lg font-bold text-[#F8FAFC]">
+                        <span className="font-display text-lg font-bold text-[#0F172A]">
                           {homeTeam.name}
                         </span>
                         {homeTeam.isBatting && (
                           <span
-                            className="h-2 w-2 rounded-full bg-[#22C55E]"
+                            className="h-2 w-2 rounded-full bg-[#16A34A]"
                             title="Currently batting"
                           />
                         )}
                       </div>
-                      <span className="text-xs text-[#94A3B8]">
+                      <span className="text-xs text-[#475569]">
                         CRR {match.runRate} • RRR {match.requiredRunRate}
                       </span>
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="font-display text-2xl font-bold tabular-nums text-[#F8FAFC] sm:text-3xl">
+                    <p className="font-display text-2xl font-extrabold tabular-nums text-[#0F172A] sm:text-3xl">
                       {homeTeam.score}
                     </p>
-                    <p className="font-mono text-xs tabular-nums text-[#22C55E]">
+                    <p className="font-mono text-xs font-semibold tabular-nums text-[#16A34A]">
                       ({homeTeam.overs} ov)
                     </p>
                   </div>
@@ -113,7 +102,7 @@ export function HeroMatchSection({ match, isLoading, error, onRetry }) {
               </div>
 
               {/* Bowling Team */}
-              <div className="rounded-2xl border border-slate-800 bg-[#080E19]/50 p-4">
+              <div className="rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <TeamFlag
@@ -122,19 +111,19 @@ export function HeroMatchSection({ match, isLoading, error, onRetry }) {
                       size="lg"
                     />
                     <div>
-                      <span className="font-display text-lg font-bold text-[#F8FAFC]">
+                      <span className="font-display text-lg font-bold text-[#0F172A]">
                         {awayTeam.name}
                       </span>
-                      <p className="text-xs text-[#94A3B8]">
+                      <p className="text-xs text-[#475569]">
                         Target {match.target}
                       </p>
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="font-display text-2xl font-bold tabular-nums text-[#F8FAFC]/90 sm:text-3xl">
+                    <p className="font-display text-2xl font-extrabold tabular-nums text-[#334155] sm:text-3xl">
                       {awayTeam.score}
                     </p>
-                    <p className="font-mono text-xs tabular-nums text-[#94A3B8]">
+                    <p className="font-mono text-xs tabular-nums text-[#64748B]">
                       ({awayTeam.overs} ov)
                     </p>
                   </div>
@@ -143,44 +132,44 @@ export function HeroMatchSection({ match, isLoading, error, onRetry }) {
             </div>
 
             {/* Equation & Win Probability */}
-            <div className="rounded-2xl border border-slate-800/80 bg-[#080E19]/60 p-4 space-y-3">
+            <div className="rounded-2xl border border-slate-200/80 bg-white/90 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex items-center gap-2 text-sm font-semibold text-[#22C55E]">
-                  <Flame className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <p className="flex items-center gap-2 text-sm font-bold text-[#15803D]">
+                  <Flame className="h-4 w-4 shrink-0 text-[#16A34A]" aria-hidden="true" />
                   <span>{match.equation}</span>
                 </p>
-                <span className="text-xs text-[#94A3B8]">{match.toss}</span>
+                <span className="text-xs text-[#64748B]">{match.toss}</span>
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-medium">
-                  <span className="text-[#F8FAFC]">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className="text-[#0F172A]">
                     {homeTeam.code}{' '}
-                    <span className="font-mono tabular-nums text-[#22C55E]">
+                    <span className="font-mono tabular-nums text-[#16A34A]">
                       {winProbability.home}%
                     </span>
                   </span>
-                  <span className="text-[11px] uppercase tracking-wider text-[#94A3B8]">
+                  <span className="editorial-italic text-sm text-[#475569]">
                     Live Win Probability
                   </span>
-                  <span className="text-[#F8FAFC]">
-                    <span className="font-mono tabular-nums text-[#C4B5FD]">
+                  <span className="text-[#0F172A]">
+                    <span className="font-mono tabular-nums text-[#7C3AED]">
                       {winProbability.away}%
                     </span>{' '}
                     {awayTeam.code}
                   </span>
                 </div>
                 <div
-                  className="flex h-2 w-full overflow-hidden rounded-full bg-slate-800"
+                  className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100"
                   role="img"
                   aria-label={`Win probability: ${homeTeam.code} ${winProbability.home} percent, ${awayTeam.code} ${winProbability.away} percent`}
                 >
                   <div
-                    className="bg-[#22C55E] transition-all duration-500"
+                    className="bg-gradient-to-r from-[#16A34A] to-[#0D9488] transition-all duration-500"
                     style={{ width: `${winProbability.home}%` }}
                   />
                   <div
-                    className="bg-[#8B5CF6] transition-all duration-500"
+                    className="bg-gradient-to-r from-[#7C3AED] to-[#A855F7] transition-all duration-500"
                     style={{ width: `${winProbability.away}%` }}
                   />
                 </div>
@@ -189,55 +178,54 @@ export function HeroMatchSection({ match, isLoading, error, onRetry }) {
           </div>
 
           {/* Right Column: Crease Telemetry & Actions */}
-          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-800/90 bg-[#080E19]/75 p-4 sm:p-5 lg:col-span-5">
+          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white/95 p-4 sm:p-5 lg:col-span-5 shadow-sm">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-widest text-[#94A3B8]">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-[#64748B]">
                   On The Crease
                 </span>
-                <span className="font-mono text-xs text-[#22C55E]">
+                <span className="font-mono text-xs font-semibold text-[#0284C7]">
                   Over {match.currentOver}
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 text-xs">
-                <div className="rounded-xl border border-slate-800 bg-[#111B2B]/80 p-2.5">
-                  <p className="font-semibold text-[#F8FAFC]">
+                <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-2.5">
+                  <p className="font-bold text-[#0F172A]">
                     {match.striker.name}*
                   </p>
-                  <p className="mt-0.5 font-mono tabular-nums text-[#22C55E]">
+                  <p className="mt-0.5 font-mono font-semibold tabular-nums text-[#16A34A]">
                     {match.striker.runs} ({match.striker.balls})
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+                  <p className="mt-0.5 text-[11px] text-[#475569]">
                     SR {match.striker.strikeRate}
                   </p>
                 </div>
-                <div className="rounded-xl border border-slate-800 bg-[#111B2B]/80 p-2.5">
-                  <p className="font-semibold text-[#F8FAFC]">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+                  <p className="font-bold text-[#0F172A]">
                     {match.nonStriker.name}
                   </p>
-                  <p className="mt-0.5 font-mono tabular-nums text-[#F8FAFC]">
+                  <p className="mt-0.5 font-mono font-semibold tabular-nums text-[#0F172A]">
                     {match.nonStriker.runs} ({match.nonStriker.balls})
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+                  <p className="mt-0.5 text-[11px] text-[#475569]">
                     SR {match.nonStriker.strikeRate}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#111B2B]/60 px-3 py-2 text-xs">
-                <span className="font-medium text-[#94A3B8]">
+              <div className="flex items-center justify-between rounded-xl border border-sky-200/70 bg-sky-50/50 px-3 py-2 text-xs">
+                <span className="font-medium text-[#475569]">
                   Bowling:{' '}
-                  <strong className="text-[#F8FAFC]">{match.bowler.name}</strong>
+                  <strong className="text-[#0F172A]">{match.bowler.name}</strong>
                 </span>
-                <span className="font-mono tabular-nums text-[#F8FAFC]">
+                <span className="font-mono font-semibold tabular-nums text-[#0284C7]">
                   {match.bowler.wickets}-{match.bowler.runs} ({match.bowler.overs})
                 </span>
               </div>
 
-              {/* Last 6 Balls */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                   Last 6 Balls
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -248,8 +236,7 @@ export function HeroMatchSection({ match, isLoading, error, onRetry }) {
               </div>
             </div>
 
-            {/* Primary CTAs */}
-            <div className="grid gap-2.5 pt-2 sm:grid-cols-2">
+            <div className="grid gap-2.5 pt-1 sm:grid-cols-2">
               <Button to={`/match/${match.id}`} variant="primary" size="md">
                 <span>Match Centre</span>
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />

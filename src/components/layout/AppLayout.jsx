@@ -1,4 +1,4 @@
-import { Activity, MessageSquare, Radio, Sparkles, Target } from 'lucide-react';
+import { Activity, Compass, MessageSquare, Radio, Sparkles, Target } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { ROUTES } from '../../constants/routes';
@@ -9,7 +9,8 @@ import { Sidebar } from './Sidebar';
 const CURRENT_YEAR = new Date().getFullYear();
 
 const MOBILE_TABS = [
-  { label: 'Home', to: ROUTES.HOME, icon: Radio },
+  { label: 'Overview', to: ROUTES.HOME, icon: Compass },
+  { label: 'Live', to: ROUTES.LIVE, icon: Radio },
   { label: 'Match', to: ROUTES.MATCH_CENTRE_DEFAULT, icon: Activity },
   { label: 'Predict', to: ROUTES.PREDICTIONS, icon: Target },
   { label: 'Fans', to: ROUTES.FAN_ZONE, icon: MessageSquare },
@@ -24,7 +25,7 @@ export function AppLayout({ children, onSearch }) {
   });
 
   return (
-    <div className="min-h-screen bg-[#080E19] text-[#F8FAFC] flex flex-col">
+    <div className="min-h-screen bg-[#F4F7FB] text-[#0F172A] flex flex-col">
       <Navbar
         onToggleSidebar={() => setSidebarOpen(true)}
         socketStatus={socketStatus}
@@ -34,28 +35,33 @@ export function AppLayout({ children, onSearch }) {
       <div className="flex flex-1">
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-        <div className="flex min-w-0 flex-1 flex-col bg-broadcast-grid bg-[length:28px_28px]">
-          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:pb-10">
+        <div className="flex min-w-0 flex-1 flex-col bg-daylight-mesh">
+          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:pb-12">
             {children}
           </main>
 
-          <footer className="hidden border-t border-slate-800/80 bg-[#080E19]/90 px-6 py-5 text-xs text-[#94A3B8] lg:block">
+          <footer className="hidden border-t border-slate-200/80 bg-white/80 px-6 py-5 text-xs text-[#475569] lg:block">
             <div className="mx-auto flex max-w-7xl items-center justify-between">
               <p>
-                © {CURRENT_YEAR} Krikbuzz Live • Broadcast-Grade
-                Cricket Intelligence
+                © {CURRENT_YEAR} <strong className="text-[#0F172A]">Krikbuzz Live</strong> •{' '}
+                <span className="editorial-italic text-sm text-[#16A34A]">
+                  Real-Time Cricket Intelligence & Fan Arena
+                </span>
               </p>
-              <div className="flex items-center gap-5">
-                <NavLink to={ROUTES.MATCH_CENTRE_DEFAULT} className="hover:text-[#F8FAFC]">
+              <div className="flex items-center gap-5 font-medium">
+                <NavLink to={ROUTES.LIVE} className="hover:text-[#0F172A]">
+                  Live Hub
+                </NavLink>
+                <NavLink to={ROUTES.MATCH_CENTRE_DEFAULT} className="hover:text-[#0F172A]">
                   Match Centre
                 </NavLink>
-                <NavLink to={ROUTES.PREDICTIONS} className="hover:text-[#F8FAFC]">
+                <NavLink to={ROUTES.PREDICTIONS} className="hover:text-[#0F172A]">
                   Predictions
                 </NavLink>
-                <NavLink to={ROUTES.LEADERBOARD} className="hover:text-[#F8FAFC]">
+                <NavLink to={ROUTES.LEADERBOARD} className="hover:text-[#0F172A]">
                   Leaderboard
                 </NavLink>
-                <NavLink to={ROUTES.ASK_AI} className="hover:text-[#F8FAFC]">
+                <NavLink to={ROUTES.ASK_AI} className="hover:text-[#0F172A]">
                   Ask AI
                 </NavLink>
               </div>
@@ -67,9 +73,9 @@ export function AppLayout({ children, onSearch }) {
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="Mobile quick navigation"
-        className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-800/90 bg-[#080E19]/95 backdrop-blur-lg lg:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-lg lg:hidden"
       >
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-6">
           {MOBILE_TABS.map((tab) => {
             const Icon = tab.icon;
             return (
@@ -78,8 +84,8 @@ export function AppLayout({ children, onSearch }) {
                 to={tab.to}
                 end={tab.to === ROUTES.HOME}
                 className={({ isActive }) =>
-                  `flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium transition-colors ${
-                    isActive ? 'text-[#22C55E]' : 'text-[#94A3B8]'
+                  `flex flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors ${
+                    isActive ? 'text-[#16A34A] font-semibold' : 'text-[#64748B]'
                   }`
                 }
               >

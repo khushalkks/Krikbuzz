@@ -1,23 +1,22 @@
 const FLAG_STYLES = {
-  IN: { bg: 'linear-gradient(180deg, #FF9933 0%, #FF9933 33%, #FFFFFF 33%, #FFFFFF 66%, #138808 66%, #138808 100%)', text: '#0F172A' },
-  AU: { bg: 'linear-gradient(135deg, #00008B 0%, #1E3A8A 65%, #FACC15 100%)', text: '#F8FAFC' },
-  GB: { bg: 'linear-gradient(135deg, #012169 0%, #FFFFFF 50%, #C8102E 100%)', text: '#F8FAFC' },
-  ZA: { bg: 'linear-gradient(135deg, #007A4D 0%, #FFB612 50%, #DE3831 100%)', text: '#F8FAFC' },
-  PK: { bg: 'linear-gradient(90deg, #FFFFFF 0%, #FFFFFF 28%, #01411C 28%, #01411C 100%)', text: '#F8FAFC' },
-  NZ: { bg: 'linear-gradient(135deg, #0F172A 0%, #1E293B 60%, #DC2626 100%)', text: '#F8FAFC' },
-  WI: { bg: 'linear-gradient(135deg, #7B002C 0%, #991B1B 65%, #FACC15 100%)', text: '#F8FAFC' },
-  LK: { bg: 'linear-gradient(135deg, #8D153A 0%, #FFBE29 65%, #00534E 100%)', text: '#F8FAFC' },
-  AF: { bg: 'linear-gradient(90deg, #111827 0%, #111827 33%, #DC2626 33%, #DC2626 66%, #16A34A 66%, #16A34A 100%)', text: '#F8FAFC' },
-  BD: { bg: 'radial-gradient(circle, #F42A41 34%, #006A4E 35%)', text: '#F8FAFC' },
-  MI: { bg: 'linear-gradient(135deg, #004BA0 0%, #0EA5E9 100%)', text: '#F8FAFC' },
-  CSK: { bg: 'linear-gradient(135deg, #F59E0B 0%, #FACC15 100%)', text: '#0F172A' },
+  IN: 'linear-gradient(135deg, #F97316 0%, #0284C7 55%, #16A34A 100%)',
+  AU: 'linear-gradient(135deg, #1D4ED8 0%, #EAB308 100%)',
+  GB: 'linear-gradient(135deg, #1E3A8A 0%, #E11D48 100%)',
+  ZA: 'linear-gradient(135deg, #15803D 0%, #EAB308 55%, #DC2626 100%)',
+  PK: 'linear-gradient(135deg, #15803D 0%, #0D9488 100%)',
+  NZ: 'linear-gradient(135deg, #1E293B 0%, #475569 100%)',
+  WI: 'linear-gradient(135deg, #881337 0%, #D97706 100%)',
+  LK: 'linear-gradient(135deg, #1D4ED8 0%, #D97706 100%)',
+  AF: 'linear-gradient(135deg, #0284C7 0%, #16A34A 100%)',
+  BD: 'linear-gradient(135deg, #047857 0%, #E11D48 100%)',
+  MI: 'linear-gradient(135deg, #0284C7 0%, #2563EB 100%)',
+  CSK: 'linear-gradient(135deg, #F59E0B 0%, #EA580C 100%)',
 };
 
 export function TeamFlag({ flagCode, code, size = 'md' }) {
-  const style = FLAG_STYLES[flagCode] || {
-    bg: 'linear-gradient(135deg, #1E293B 0%, #334155 100%)',
-    text: '#F8FAFC',
-  };
+  const bg =
+    FLAG_STYLES[flagCode] ||
+    'linear-gradient(135deg, #334155 0%, #0F172A 100%)';
 
   const sizeClasses = {
     sm: 'h-7 w-7 text-[10px] rounded-lg',
@@ -27,11 +26,11 @@ export function TeamFlag({ flagCode, code, size = 'md' }) {
 
   return (
     <div
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden border border-white/15 font-display font-bold shadow-sm ${sizeClasses[size] || sizeClasses.md}`}
-      style={{ background: style.bg }}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden border border-white/70 font-display font-bold shadow-sm ${sizeClasses[size] || sizeClasses.md}`}
+      style={{ background: bg }}
       aria-hidden="true"
     >
-      <span className="absolute inset-0 bg-slate-950/35" />
+      <span className="absolute inset-0 bg-slate-900/15" />
       <span className="relative z-10 tracking-tight text-white drop-shadow">
         {code?.slice(0, 3)}
       </span>

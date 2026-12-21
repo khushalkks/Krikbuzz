@@ -2,13 +2,15 @@ import { Link } from 'react-router-dom';
 
 const VARIANT_CLASSES = {
   primary:
-    'bg-[#22C55E] text-[#04120A] hover:bg-[#16A34A] shadow-glowPrimary font-semibold border border-[#22C55E]/50',
+    'bg-[#16A34A] text-white hover:bg-[#15803D] shadow-glowEmerald font-semibold border border-[#16A34A]',
   secondary:
-    'bg-[#8B5CF6] text-white hover:bg-[#7C3AED] shadow-glowSecondary font-semibold border border-[#8B5CF6]/50',
+    'bg-[#7C3AED] text-white hover:bg-[#6D28D9] shadow-glowViolet font-semibold border border-[#7C3AED]',
+  ocean:
+    'bg-[#0284C7] text-white hover:bg-[#0369A1] shadow-sm font-semibold border border-[#0284C7]',
   outline:
-    'bg-[#111B2B]/80 text-[#F8FAFC] hover:bg-[#17243A] border border-slate-700/80 hover:border-slate-500/70 font-medium',
+    'bg-white text-[#0F172A] hover:bg-slate-50 border border-slate-200 hover:border-slate-300 font-medium shadow-sm',
   ghost:
-    'bg-transparent text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-slate-800/60 border border-transparent font-medium',
+    'bg-transparent text-[#475569] hover:text-[#0F172A] hover:bg-slate-100 border border-transparent font-medium',
 };
 
 const SIZE_CLASSES = {

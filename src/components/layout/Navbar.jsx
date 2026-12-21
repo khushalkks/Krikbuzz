@@ -12,13 +12,13 @@ export function BrandLogo() {
       className="group flex items-center gap-2.5 focus-visible:outline-none"
       aria-label="Krikbuzz Live Home"
     >
-      <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#22C55E] to-[#15803D] shadow-glowPrimary transition-transform duration-200 group-hover:scale-105">
+      <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#16A34A] via-[#0D9488] to-[#0284C7] shadow-sm transition-transform duration-200 group-hover:scale-105">
         <svg
           viewBox="0 0 24 24"
-          className="h-5 w-5 text-[#04120A]"
+          className="h-5 w-5 text-white"
           fill="none"
           stroke="currentColor"
-          strokeWidth="2.2"
+          strokeWidth="2.1"
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
@@ -28,21 +28,21 @@ export function BrandLogo() {
           <path d="M16.5 6.5c-2.2 3.2-2.2 7.8 0 11" />
         </svg>
         <span
-          className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-[#080E19] bg-[#8B5CF6]"
+          className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#7C3AED]"
           aria-hidden="true"
         />
       </div>
       <div className="flex flex-col leading-none">
         <div className="flex items-center gap-1.5">
-          <span className="font-display text-lg font-bold tracking-tight text-[#F8FAFC]">
+          <span className="font-display text-lg font-extrabold tracking-tight text-[#0F172A]">
             Krikbuzz
           </span>
-          <span className="rounded bg-[#22C55E]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#22C55E]">
+          <span className="editorial-italic rounded-md bg-gradient-to-r from-emerald-50 to-sky-50 px-1.5 py-0.5 text-sm text-[#16A34A] border border-emerald-200/80">
             Live
           </span>
         </div>
-        <span className="text-[10px] font-medium tracking-wide text-[#94A3B8]">
-          BROADCAST CENTRE
+        <span className="text-[10px] font-semibold tracking-widest text-[#64748B]">
+          CRICKET STUDIO
         </span>
       </div>
     </Link>
@@ -58,16 +58,19 @@ export function Navbar({ onToggleSidebar, socketStatus = 'standby', onSearch }) 
     if (onSearch) {
       onSearch(query.trim());
     }
+    if (query.trim()) {
+      navigate(ROUTES.LIVE);
+    }
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#080E19]/90 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-slate-200/85 bg-white/90 backdrop-blur-xl">
       <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-800 bg-[#111B2B] text-[#F8FAFC] transition-colors hover:border-slate-700 hover:bg-[#17243A] lg:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-[#0F172A] transition-colors hover:bg-slate-100 lg:hidden"
             aria-label="Open navigation menu"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
@@ -81,7 +84,8 @@ export function Navbar({ onToggleSidebar, socketStatus = 'standby', onSearch }) 
           className="hidden items-center gap-1 xl:flex"
         >
           {[
-            { label: 'Home', to: ROUTES.HOME },
+            { label: 'Overview', to: ROUTES.HOME },
+            { label: 'Live Hub', to: ROUTES.LIVE },
             { label: 'Match Centre', to: ROUTES.MATCH_CENTRE_DEFAULT },
             { label: 'Predictions', to: ROUTES.PREDICTIONS },
             { label: 'Leaderboard', to: ROUTES.LEADERBOARD },
@@ -94,8 +98,8 @@ export function Navbar({ onToggleSidebar, socketStatus = 'standby', onSearch }) 
               className={({ isActive }) =>
                 `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                   isActive
-                    ? 'bg-[#22C55E]/15 text-[#22C55E]'
-                    : 'text-[#94A3B8] hover:bg-slate-800/60 hover:text-[#F8FAFC]'
+                    ? 'bg-emerald-50 text-[#16A34A] font-semibold'
+                    : 'text-[#475569] hover:bg-slate-100 hover:text-[#0F172A]'
                 }`
               }
             >
@@ -105,7 +109,7 @@ export function Navbar({ onToggleSidebar, socketStatus = 'standby', onSearch }) 
         </nav>
 
         {/* Search + Right actions */}
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-2.5">
           <form
             onSubmit={handleSearchSubmit}
             className="relative hidden md:block"
@@ -115,7 +119,7 @@ export function Navbar({ onToggleSidebar, socketStatus = 'standby', onSearch }) 
               Search matches, teams, or news
             </label>
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
             />
             <input
@@ -126,19 +130,19 @@ export function Navbar({ onToggleSidebar, socketStatus = 'standby', onSearch }) 
                 setQuery(e.target.value);
                 if (onSearch) onSearch(e.target.value);
               }}
-              placeholder="Filter matches or news..."
-              className="h-9 w-56 rounded-xl border border-slate-800 bg-[#111B2B] pl-9 pr-3 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/75 focus:border-[#22C55E]/60 focus:outline-none lg:w-64"
+              placeholder="Search teams or matches..."
+              className="h-9 w-48 rounded-xl border border-slate-200 bg-[#F4F7FB] pl-9 pr-3 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#0284C7] focus:bg-white focus:outline-none lg:w-56"
             />
           </form>
 
           <div className="hidden items-center sm:flex">
             <Badge
-              variant={socketStatus === 'connected' ? 'primary' : 'neutral'}
+              variant={socketStatus === 'connected' ? 'primary' : 'ocean'}
               className="gap-1.5 py-1"
             >
               <Wifi className="h-3 w-3" aria-hidden="true" />
               <span>
-                {socketStatus === 'connected' ? 'WS Live' : 'Feed Sync'}
+                {socketStatus === 'connected' ? 'WS Live' : 'Live Sync'}
               </span>
             </Badge>
           </div>

@@ -1,15 +1,15 @@
 export function BallChip({ value, size = 'md' }) {
   const normalized = String(value).toUpperCase();
 
-  let tone = 'bg-slate-800/90 text-[#F8FAFC] border-slate-700';
+  let tone = 'bg-slate-100 text-slate-700 border-slate-200';
   if (normalized === 'W') {
-    tone = 'bg-red-500/20 text-red-400 border-red-500/50 font-bold';
+    tone = 'bg-rose-50 text-rose-700 border-rose-300 font-bold';
   } else if (normalized === '6') {
-    tone = 'bg-[#8B5CF6]/25 text-[#DDD6FE] border-[#8B5CF6]/60 font-bold';
+    tone = 'bg-violet-50 text-violet-700 border-violet-300 font-bold';
   } else if (normalized === '4') {
-    tone = 'bg-[#22C55E]/20 text-[#22C55E] border-[#22C55E]/55 font-bold';
+    tone = 'bg-emerald-50 text-emerald-700 border-emerald-300 font-bold';
   } else if (normalized === '0' || normalized === '•') {
-    tone = 'bg-slate-900/90 text-[#94A3B8] border-slate-800';
+    tone = 'bg-slate-50 text-slate-400 border-slate-200';
   }
 
   const sizeClass =

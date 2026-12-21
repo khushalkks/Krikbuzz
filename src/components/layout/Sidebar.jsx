@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
   ChevronRight,
+  Compass,
   LogIn,
   MessageSquare,
   Radio,
@@ -21,6 +22,7 @@ import { Badge } from '../common/Badge';
 import { BrandLogo } from './Navbar';
 
 const ICON_MAP = {
+  Compass,
   Radio,
   Activity,
   Target,
@@ -29,6 +31,26 @@ const ICON_MAP = {
   Sparkles,
   User,
   LogIn,
+};
+
+const TONE_ACTIVE = {
+  emerald: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+  coral: 'bg-rose-50 border-rose-200 text-rose-900',
+  ocean: 'bg-sky-50 border-sky-200 text-sky-900',
+  teal: 'bg-teal-50 border-teal-200 text-teal-900',
+  amber: 'bg-amber-50 border-amber-200 text-amber-900',
+  rose: 'bg-pink-50 border-pink-200 text-pink-900',
+  violet: 'bg-violet-50 border-violet-200 text-violet-900',
+};
+
+const TONE_ICON = {
+  emerald: 'text-emerald-600 bg-emerald-100/80',
+  coral: 'text-rose-600 bg-rose-100/80',
+  ocean: 'text-sky-600 bg-sky-100/80',
+  teal: 'text-teal-600 bg-teal-100/80',
+  amber: 'text-amber-600 bg-amber-100/80',
+  rose: 'text-pink-600 bg-pink-100/80',
+  violet: 'text-violet-600 bg-violet-100/80',
 };
 
 function SidebarContent({ onClose }) {
@@ -41,21 +63,24 @@ function SidebarContent({ onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-800 bg-[#111B2B] text-[#94A3B8] hover:text-[#F8FAFC]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-[#475569] hover:text-[#0F172A]"
             aria-label="Close navigation menu"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Main Navigation */}
+        {/* Dedicated Pages Navigation */}
         <div>
-          <p className="mb-2.5 px-3 text-[11px] font-semibold uppercase tracking-widest text-[#94A3B8]/80">
-            Broadcast Channels
+          <p className="mb-2.5 px-2.5 text-[11px] font-bold uppercase tracking-widest text-[#64748B]">
+            Platform Features
           </p>
           <nav aria-label="Sidebar navigation" className="space-y-1">
             {SIDEBAR_NAV_ITEMS.map((item) => {
               const Icon = ICON_MAP[item.icon] || Radio;
+              const activeStyle = TONE_ACTIVE[item.tone] || TONE_ACTIVE.emerald;
+              const iconStyle = TONE_ICON[item.tone] || TONE_ICON.emerald;
+
               return (
                 <NavLink
                   key={item.id}
@@ -63,38 +88,39 @@ function SidebarContent({ onClose }) {
                   end={item.path === ROUTES.HOME}
                   onClick={onClose}
                   className={({ isActive }) =>
-                    `group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
+                    `group flex items-center justify-between rounded-xl border px-2.5 py-2 text-sm font-medium transition-all ${
                       isActive
-                        ? 'border border-[#22C55E]/30 bg-[#22C55E]/12 text-[#F8FAFC] shadow-sm'
-                        : 'border border-transparent text-[#94A3B8] hover:bg-[#111B2B] hover:text-[#F8FAFC]'
+                        ? `${activeStyle} shadow-sm font-semibold`
+                        : 'border-transparent text-[#475569] hover:bg-slate-50 hover:text-[#0F172A]'
                     }`
                   }
                 >
                   {({ isActive }) => (
                     <>
-                      <span className="flex items-center gap-3">
-                        <Icon
-                          className={`h-4 w-4 transition-colors ${
+                      <span className="flex items-center gap-2.5">
+                        <span
+                          className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
                             isActive
-                              ? 'text-[#22C55E]'
-                              : 'text-[#94A3B8] group-hover:text-[#F8FAFC]'
+                              ? iconStyle
+                              : 'bg-slate-100 text-[#64748B] group-hover:text-[#0F172A]'
                           }`}
-                          aria-hidden="true"
-                        />
+                        >
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
                         <span>{item.label}</span>
                       </span>
                       {item.badge && (
                         <Badge
                           variant={
-                            item.badge === 'LIVE'
+                            item.tone === 'coral'
                               ? 'live'
-                              : item.badge === 'AI'
+                              : item.tone === 'violet'
                                 ? 'secondary'
-                                : item.badge === 'HOT'
-                                  ? 'primary'
-                                  : 'neutral'
+                                : item.tone === 'ocean'
+                                  ? 'ocean'
+                                  : 'primary'
                           }
-                          pulse={item.badge === 'LIVE'}
+                          pulse={item.tone === 'coral'}
                           className="px-2 py-0 text-[10px]"
                         >
                           {item.badge}
@@ -110,8 +136,8 @@ function SidebarContent({ onClose }) {
 
         {/* Account Navigation */}
         <div>
-          <p className="mb-2.5 px-3 text-[11px] font-semibold uppercase tracking-widest text-[#94A3B8]/80">
-            Account & Stats
+          <p className="mb-2.5 px-2.5 text-[11px] font-bold uppercase tracking-widest text-[#64748B]">
+            Account & Progress
           </p>
           <nav aria-label="Account navigation" className="space-y-1">
             {ACCOUNT_NAV_ITEMS.map((item) => {
@@ -122,14 +148,16 @@ function SidebarContent({ onClose }) {
                   to={item.path}
                   onClick={onClose}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
+                    `flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-sm font-medium transition-all ${
                       isActive
-                        ? 'border border-[#22C55E]/30 bg-[#22C55E]/12 text-[#F8FAFC]'
-                        : 'border border-transparent text-[#94A3B8] hover:bg-[#111B2B] hover:text-[#F8FAFC]'
+                        ? 'border-sky-200 bg-sky-50 font-semibold text-sky-900'
+                        : 'border-transparent text-[#475569] hover:bg-slate-50 hover:text-[#0F172A]'
                     }`
                   }
                 >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-[#64748B]">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
                   <span>{item.label}</span>
                 </NavLink>
               );
@@ -138,27 +166,27 @@ function SidebarContent({ onClose }) {
         </div>
       </div>
 
-      {/* Bottom Broadcast AI & Match Spotlight Widget */}
-      <div className="mt-6 space-y-3">
-        <div className="rounded-2xl border border-[#8B5CF6]/30 bg-gradient-to-br from-[#8B5CF6]/15 via-[#111B2B] to-[#111B2B] p-4">
+      {/* Bottom AI Studio Spotlight */}
+      <div className="mt-6">
+        <div className="rounded-2xl border border-violet-200/80 bg-gradient-to-br from-violet-50 via-sky-50/70 to-emerald-50/60 p-4">
           <div className="flex items-center justify-between">
             <Badge variant="secondary" className="text-[10px]">
               AI ANALYST
             </Badge>
-            <Sparkles className="h-4 w-4 text-[#C4B5FD]" aria-hidden="true" />
+            <Sparkles className="h-4 w-4 text-[#7C3AED]" aria-hidden="true" />
           </div>
-          <p className="mt-2.5 font-display text-sm font-semibold text-[#F8FAFC]">
-            Ask Krikbuzz AI
+          <p className="mt-2.5 font-display text-sm font-bold text-[#0F172A]">
+            Ask <span className="editorial-italic text-base text-[#7C3AED]">Krikbuzz AI</span>
           </p>
-          <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
-            Instant pitch reports, matchup splits, and live win-probability insights.
+          <p className="mt-1 text-xs leading-relaxed text-[#475569]">
+            Instant pitch telemetry, batter matchups, and over-by-over tactical briefs.
           </p>
           <NavLink
             to={ROUTES.ASK_AI}
             onClick={onClose}
-            className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#C4B5FD] hover:text-white"
+            className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#7C3AED] hover:text-[#5B21B6]"
           >
-            Launch AI Studio
+            Open AI Studio
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </NavLink>
         </div>
@@ -170,17 +198,15 @@ function SidebarContent({ onClose }) {
 export function Sidebar({ isOpen, onClose }) {
   return (
     <>
-      {/* Desktop persistent sidebar */}
       <aside
         aria-label="Desktop sidebar"
-        className="hidden w-64 shrink-0 border-r border-slate-800/80 bg-[#080E19] lg:block"
+        className="hidden w-64 shrink-0 border-r border-slate-200/85 bg-white/90 backdrop-blur-md lg:block"
       >
         <div className="sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto">
           <SidebarContent onClose={undefined} />
         </div>
       </aside>
 
-      {/* Mobile drawer sidebar */}
       <AnimatePresence>
         {isOpen && (
           <div className="fixed inset-0 z-50 lg:hidden">
@@ -189,7 +215,7 @@ export function Sidebar({ isOpen, onClose }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={onClose}
-              className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+              className="fixed inset-0 bg-slate-900/35 backdrop-blur-sm"
               aria-hidden="true"
             />
             <motion.aside
@@ -198,7 +224,7 @@ export function Sidebar({ isOpen, onClose }) {
               exit={{ x: -280 }}
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}
               aria-label="Mobile navigation drawer"
-              className="relative z-10 h-full w-72 border-r border-slate-800 bg-[#080E19] shadow-2xl"
+              className="relative z-10 h-full w-72 border-r border-slate-200 bg-white shadow-2xl"
             >
               <SidebarContent onClose={onClose} />
             </motion.aside>
