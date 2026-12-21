@@ -1,0 +1,147 @@
+import { CheckCircle2, Eye, EyeOff, LogIn } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Badge } from '../components/common/Badge';
+import { Button } from '../components/common/Button';
+import { Card } from '../components/common/Card';
+import { ROUTES } from '../constants/routes';
+
+export function LoginPage() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+
+  const validate = () => {
+    const next = {};
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      next.email = 'Please enter a valid email address.';
+    }
+    if (password.length < 6) {
+      next.password = 'Password must be at least 6 characters.';
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (validate()) {
+      setSubmitted(true);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-md py-6">
+      <Card tint="sky" className="p-6 sm:p-8 space-y-6">
+        <div className="space-y-1.5 text-center">
+          <Badge variant="ocean">Welcome Back</Badge>
+          <h1 className="font-display text-2xl font-extrabold text-[#0F172A]">
+            Sign in to{' '}
+            <span className="editorial-italic text-3xl text-[#16A34A]">
+              Krikbuzz Live
+            </span>
+          </h1>
+          <p className="text-xs text-[#475569]">
+            Access your prediction streak, profile badges, and Fan Zone handle.
+          </p>
+        </div>
+
+        {submitted ? (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-3">
+            <CheckCircle2
+              className="mx-auto h-8 w-8 text-[#16A34A]"
+              aria-hidden="true"
+            />
+            <p className="font-display text-base font-bold text-[#0F172A]">
+              Validation Passed
+            </p>
+            <p className="text-xs text-[#475569]">
+              Ready to authenticate <strong>{email}</strong> once connected to
+              your backend auth endpoint.
+            </p>
+            <Button to={ROUTES.PROFILE} variant="primary" size="sm">
+              View Player Profile
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <div>
+              <label
+                htmlFor="login-email"
+                className="block text-xs font-bold text-[#0F172A]"
+              >
+                Email Address
+              </label>
+              <input
+                id="login-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-[#0F172A] focus:border-[#0284C7] focus:outline-none"
+              />
+              {errors.email && (
+                <p className="mt-1 text-xs font-medium text-rose-600">
+                  {errors.email}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-bold text-[#0F172A]"
+              >
+                Password
+              </label>
+              <div className="relative mt-1.5">
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-[#0F172A] focus:border-[#0284C7] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0F172A]"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+              {errors.password && (
+                <p className="mt-1 text-xs font-medium text-rose-600">
+                  {errors.password}
+                </p>
+              )}
+            </div>
+
+            <Button type="submit" variant="primary" size="lg" className="w-full">
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              Sign In
+            </Button>
+          </form>
+        )}
+
+        <p className="text-center text-xs text-[#475569]">
+          New to Krikbuzz Live?{' '}
+          <Link
+            to={ROUTES.SIGNUP}
+            className="font-bold text-[#0284C7] hover:underline"
+          >
+            Create an account
+          </Link>
+        </p>
+      </Card>
+    </div>
+  );
+}
