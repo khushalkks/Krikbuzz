@@ -10,6 +10,7 @@ export const MOCK_FEATURED_MATCH = {
   currentOver: '17.2',
   runRate: '10.15',
   requiredRunRate: '8.63',
+  partnership: '54 runs (25 balls)',
   winProbability: {
     home: 58,
     away: 42,
@@ -18,7 +19,7 @@ export const MOCK_FEATURED_MATCH = {
     code: 'IND',
     name: 'India',
     flagCode: 'IN',
-    color: '#2563EB',
+    color: '#0284C7',
     score: '176/4',
     overs: '17.2',
     isBatting: true,
@@ -27,7 +28,7 @@ export const MOCK_FEATURED_MATCH = {
     code: 'AUS',
     name: 'Australia',
     flagCode: 'AU',
-    color: '#EAB308',
+    color: '#D97706',
     score: '198/6',
     overs: '20.0',
     isBatting: false,
@@ -78,7 +79,7 @@ export const MOCK_LIVE_MATCHES = [
       code: 'ENG',
       name: 'England',
       flagCode: 'GB',
-      color: '#3B82F6',
+      color: '#0284C7',
       score: '312/7',
       overs: '50.0',
       isBatting: false,
@@ -115,7 +116,7 @@ export const MOCK_LIVE_MATCHES = [
       code: 'NZ',
       name: 'New Zealand',
       flagCode: 'NZ',
-      color: '#64748B',
+      color: '#475569',
       score: '402',
       overs: '108.4',
       isBatting: false,
@@ -143,7 +144,7 @@ export const MOCK_LIVE_MATCHES = [
       code: 'CHE',
       name: 'Chennai Kings',
       flagCode: 'CSK',
-      color: '#F59E0B',
+      color: '#D97706',
       score: '0/0',
       overs: '0.0',
       isBatting: true,
@@ -160,8 +161,8 @@ export const MOCK_UPCOMING_MATCHES = [
     startTimeLabel: 'Tomorrow • 1:30 PM IST',
     countdown: '21h 15m',
     venue: 'Sydney Cricket Ground, Sydney',
-    homeTeam: { code: 'AUS', name: 'Australia', flagCode: 'AU', color: '#EAB308' },
-    awayTeam: { code: 'IND', name: 'India', flagCode: 'IN', color: '#2563EB' },
+    homeTeam: { code: 'AUS', name: 'Australia', flagCode: 'AU', color: '#D97706' },
+    awayTeam: { code: 'IND', name: 'India', flagCode: 'IN', color: '#0284C7' },
   },
   {
     id: 'wi-sl-t20-1',
@@ -170,7 +171,7 @@ export const MOCK_UPCOMING_MATCHES = [
     startTimeLabel: 'Dec 23 • 7:00 PM IST',
     countdown: '2d 02h',
     venue: 'Kensington Oval, Barbados',
-    homeTeam: { code: 'WI', name: 'West Indies', flagCode: 'WI', color: '#7C2D12' },
+    homeTeam: { code: 'WI', name: 'West Indies', flagCode: 'WI', color: '#991B1B' },
     awayTeam: { code: 'SL', name: 'Sri Lanka', flagCode: 'LK', color: '#1D4ED8' },
   },
   {
@@ -190,8 +191,8 @@ export const MOCK_UPCOMING_MATCHES = [
     startTimeLabel: 'Dec 26 • 5:00 AM IST',
     countdown: '4d 12h',
     venue: 'Melbourne Cricket Ground, Melbourne',
-    homeTeam: { code: 'AUS', name: 'Australia', flagCode: 'AU', color: '#EAB308' },
-    awayTeam: { code: 'ENG', name: 'England', flagCode: 'GB', color: '#3B82F6' },
+    homeTeam: { code: 'AUS', name: 'Australia', flagCode: 'AU', color: '#D97706' },
+    awayTeam: { code: 'ENG', name: 'England', flagCode: 'GB', color: '#0284C7' },
   },
 ];
 
@@ -199,35 +200,38 @@ export const MOCK_CRICKET_NEWS = [
   {
     id: 'news-mcg-death-overs',
     category: 'TACTICAL ANALYSIS',
-    title: 'How India Exploited the Straight Boundaries in MCG Death Overs',
+    title: 'How India Unlocked Straight-Boundary Angles in MCG Death Overs',
     summary:
-      'A breakdown of Surya and Pandya’s strike-rotation zones against Australia’s back-of-a-length pace plan.',
+      'A closer look at Surya and Pandya’s strike-rotation zones against Australia’s back-of-a-length pace plan.',
     author: 'Aarav Mehta',
     publishedAt: '18 mins ago',
     readTime: '4 min read',
-    accent: 'from-emerald-500/20 via-slate-900 to-slate-900',
+    accent: 'from-emerald-500 via-teal-400 to-sky-500',
+    tint: 'bg-emerald-50 border-emerald-200/80',
   },
   {
     id: 'news-lords-seam',
     category: 'MATCH REPORT',
-    title: 'Pace Trio Tightens Grip Under Overcast Skies at Lord’s',
+    title: 'Seam Trio Tightens Grip Under Bright Skies at Lord’s',
     summary:
-      'Late seam movement off the slope kept South Africa’s middle order guessing during a tense chase.',
+      'Subtle movement off the slope kept South Africa’s middle order guessing during a tense chase.',
     author: 'Claire Bennett',
     publishedAt: '1 hr ago',
     readTime: '3 min read',
-    accent: 'from-violet-500/20 via-slate-900 to-slate-900',
+    accent: 'from-sky-500 via-indigo-400 to-violet-500',
+    tint: 'bg-sky-50 border-sky-200/80',
   },
   {
     id: 'news-wtc-standings',
     category: 'TOURNAMENT',
     title: 'WTC Final Scenarios: What Pakistan’s Lead Means for the Top Three',
     summary:
-      'Every bonus point matters as five nations enter the decisive winter Test window within 8 percentage points.',
+      'Every bonus point counts as five nations enter the decisive winter Test window within 8 percentage points.',
     author: 'Imran Qureshi',
     publishedAt: '3 hrs ago',
     readTime: '5 min read',
-    accent: 'from-sky-500/20 via-slate-900 to-slate-900',
+    accent: 'from-amber-500 via-orange-400 to-rose-500',
+    tint: 'bg-amber-50 border-amber-200/80',
   },
   {
     id: 'news-ai-win-prob',
@@ -238,7 +242,8 @@ export const MOCK_CRICKET_NEWS = [
     author: 'Rohan Deshmukh',
     publishedAt: '5 hrs ago',
     readTime: '6 min read',
-    accent: 'from-amber-500/20 via-slate-900 to-slate-900',
+    accent: 'from-violet-500 via-purple-400 to-fuchsia-500',
+    tint: 'bg-violet-50 border-violet-200/80',
   },
 ];
 
@@ -251,5 +256,157 @@ export const MOCK_PREDICTION_HIGHLIGHT = {
     { id: '0-5', label: '0-5 Runs', share: 21, multiplier: '2.8x' },
     { id: '6-10', label: '6-10 Runs', share: 44, multiplier: '1.9x' },
     { id: '11+', label: '11+ Runs', share: 35, multiplier: '2.3x' },
+  ],
+};
+
+export const MOCK_MATCH_CENTRE_DETAIL = {
+  pitchReport: 'True bounce with mild seam early; dew expected under lights favouring strokeplay.',
+  weather: '21°C • Clear Evening • Wind 11 km/h NW',
+  umpires: 'Richard Kettleborough, Paul Reiffel',
+  battingCard: [
+    { name: 'R. Sharma (c)', status: 'c Inglis b Hazlewood', runs: 36, balls: 19, fours: 4, sixes: 2, sr: '189.5' },
+    { name: 'Y. Jaiswal', status: 'b Starc', runs: 22, balls: 14, fours: 3, sixes: 1, sr: '157.1' },
+    { name: 'S. Yadav', status: 'not out', runs: 68, balls: 34, fours: 6, sixes: 4, sr: '200.0', isStriker: true },
+    { name: 'R. Pant (wk)', status: 'c Marsh b Zampa', runs: 18, balls: 13, fours: 2, sixes: 0, sr: '138.5' },
+    { name: 'S. Dube', status: 'c Maxwell b Cummins', runs: 5, balls: 5, fours: 0, sixes: 0, sr: '100.0' },
+    { name: 'H. Pandya', status: 'not out', runs: 24, balls: 11, fours: 2, sixes: 2, sr: '218.2', isNonStriker: true },
+  ],
+  bowlingCard: [
+    { name: 'M. Starc', overs: '4.0', maidens: 0, runs: 41, wickets: 1, econ: '10.25' },
+    { name: 'J. Hazlewood', overs: '4.0', maidens: 0, runs: 32, wickets: 1, econ: '8.00' },
+    { name: 'P. Cummins', overs: '3.2', maidens: 0, runs: 34, wickets: 2, econ: '10.20', isCurrent: true },
+    { name: 'A. Zampa', overs: '4.0', maidens: 0, runs: 43, wickets: 1, econ: '10.75' },
+    { name: 'G. Maxwell', overs: '2.0', maidens: 0, runs: 23, wickets: 0, econ: '11.50' },
+  ],
+  commentary: [
+    {
+      over: '17.2',
+      outcome: '4',
+      bowler: 'Cummins',
+      batter: 'S. Yadav',
+      text: 'FOUR! Trademark wristy flick over backward square leg — picks the slower cutter early and clears the ring with ease.',
+    },
+    {
+      over: '17.1',
+      outcome: '2',
+      bowler: 'Cummins',
+      batter: 'S. Yadav',
+      text: 'Clipped firmly into the deep mid-wicket pocket; excellent hustle turns a comfortable single into two.',
+    },
+    {
+      over: '16.6',
+      outcome: '6',
+      bowler: 'Starc',
+      batter: 'H. Pandya',
+      text: 'SIX! High and handsome over long-on! Starc misses the yorker by inches and Pandya launches it 92 meters.',
+    },
+    {
+      over: '16.5',
+      outcome: 'W',
+      bowler: 'Starc',
+      batter: 'S. Dube',
+      text: 'OUT! Pace off into the pitch, Dube slices high toward extra cover where Marsh settles calmly underneath.',
+    },
+    {
+      over: '16.4',
+      outcome: '4',
+      bowler: 'Starc',
+      batter: 'S. Yadav',
+      text: 'FOUR! Opens the bat face late and threads third man right past the diving fielder.',
+    },
+    {
+      over: '16.3',
+      outcome: '1',
+      bowler: 'Starc',
+      batter: 'H. Pandya',
+      text: 'Driven crisply down to long-off for a brisk single.',
+    },
+  ],
+  overAnalytics: [
+    { over: '1', ind: 8, aus: 6, indTotal: 8, ausTotal: 6 },
+    { over: '3', ind: 12, aus: 9, indTotal: 29, ausTotal: 24 },
+    { over: '6', ind: 11, aus: 10, indTotal: 58, ausTotal: 52 },
+    { over: '9', ind: 7, aus: 11, indTotal: 82, ausTotal: 81 },
+    { over: '12', ind: 13, aus: 8, indTotal: 116, ausTotal: 108 },
+    { over: '15', ind: 14, aus: 12, indTotal: 149, ausTotal: 144 },
+    { over: '17', ind: 15, aus: 11, indTotal: 173, ausTotal: 168 },
+  ],
+};
+
+export const MOCK_PREDICTION_HISTORY = [
+  { id: 'pred-17', match: 'IND vs AUS', over: 'Over 17', pick: '11+', actual: '15 runs', status: 'WON', points: '+230' },
+  { id: 'pred-16', match: 'IND vs AUS', over: 'Over 16', pick: '6-10', actual: '9 runs', status: 'WON', points: '+190' },
+  { id: 'pred-15', match: 'IND vs AUS', over: 'Over 15', pick: '11+', actual: '8 runs', status: 'MISSED', points: '0' },
+  { id: 'pred-14', match: 'ENG vs SA', over: 'Over 37', pick: '0-5', actual: '4 runs', status: 'WON', points: '+280' },
+];
+
+export const MOCK_LEADERBOARD = [
+  { rank: 1, name: 'Ananya Verma', handle: '@ananya_xi', points: 14820, accuracy: 78.4, streak: 7, badge: 'Grandmaster', team: 'IND' },
+  { rank: 2, name: 'Liam Gallagher', handle: '@liam_yorker', points: 14190, accuracy: 75.1, streak: 5, badge: 'Tactician', team: 'ENG' },
+  { rank: 3, name: 'Kabir Sharma', handle: '@kabir_sixer', points: 13640, accuracy: 73.8, streak: 4, badge: 'Oracle', team: 'IND' },
+  { rank: 4, name: 'Mitchell Vance', handle: '@mvance_mcg', points: 12910, accuracy: 70.2, streak: 3, badge: 'Analyst', team: 'AUS' },
+  { rank: 5, name: 'Zoya Khan', handle: '@zoya_spin', points: 12450, accuracy: 68.9, streak: 2, badge: 'Strategist', team: 'PAK' },
+  { rank: 6, name: 'Devon Brooks', handle: '@dbrooks_sa', points: 11880, accuracy: 66.4, streak: 2, badge: 'Scout', team: 'SA' },
+  { rank: 7, name: 'Priya Nair', handle: '@priya_googly', points: 11340, accuracy: 64.7, streak: 1, badge: 'Rising Star', team: 'IND' },
+];
+
+export const MOCK_FAN_CHAT = [
+  {
+    id: 'msg-1',
+    user: 'Ananya Verma',
+    team: 'IND',
+    badge: 'Top 1%',
+    message: 'SKY reading the slower cutter at the MCG like it is a bowling machine!',
+    timestamp: '16:41',
+  },
+  {
+    id: 'msg-2',
+    user: 'Mitchell Vance',
+    team: 'AUS',
+    badge: 'MCG Member',
+    message: 'Cummins needs to go wide yorker from round the wicket now — straight boundary is too tempting.',
+    timestamp: '16:42',
+  },
+  {
+    id: 'msg-3',
+    user: 'Liam Gallagher',
+    team: 'ENG',
+    badge: 'Analyst',
+    message: 'Just locked 11+ for Over 18! Both batters are striking above 200.',
+    timestamp: '16:43',
+  },
+  {
+    id: 'msg-4',
+    user: 'Kabir Sharma',
+    team: 'IND',
+    badge: 'Oracle',
+    message: '23 needed off 16 balls with Pandya at the other end. What a finish brewing!',
+    timestamp: '16:44',
+  },
+];
+
+export const MOCK_AI_SUGGESTIONS = [
+  'Analyze India’s win probability & death-over strategy at the MCG',
+  'Compare Surya Yadav vs Pat Cummins matchup stats in T20Is',
+  'What run range is statistically most likely for Over 18?',
+  'How does evening dew impact pace bowlers in Melbourne?',
+];
+
+export const MOCK_USER_PROFILE = {
+  name: 'Khushal Sahu',
+  handle: '@khushalkks',
+  email: 'khushal@krikbuzz.live',
+  favoriteTeam: 'India (IND)',
+  joinedDate: 'March 2025',
+  points: 11940,
+  globalRank: 18,
+  accuracy: '71.2%',
+  totalPredictions: 146,
+  currentStreak: 4,
+  achievements: [
+    { id: 'ach-1', title: 'Death-Over Oracle', description: 'Predict 5 consecutive overs accurately in the 16–20 phase.', progress: 100, unlocked: true, tone: 'emerald' },
+    { id: 'ach-2', title: 'Century Analyst', description: 'Reach 10,000 lifetime prediction points across all formats.', progress: 100, unlocked: true, tone: 'violet' },
+    { id: 'ach-3', title: 'Stadium Voice', description: 'Share 50 live reactions in Fan Zone match rooms.', progress: 84, unlocked: false, tone: 'ocean' },
+    { id: 'ach-4', title: 'Top 10 Podium', description: 'Finish a bilateral series inside the global Top 10.', progress: 65, unlocked: false, tone: 'amber' },
   ],
 };
