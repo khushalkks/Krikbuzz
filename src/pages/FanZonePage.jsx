@@ -59,7 +59,7 @@ export function FanZonePage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-pink-200 bg-gradient-to-r from-pink-50/80 via-white to-sky-50/70 p-6 shadow-soft">
         <div className="space-y-1">
           <Badge variant="live" pulse>

@@ -52,13 +52,23 @@ export function AppLayout({ children, onSearch }) {
           onCloseMobile={() => setMobileSidebarOpen(false)}
         />
 
-        <div className="flex min-w-0 flex-1 flex-col bg-daylight-mesh">
-          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:pb-12">
+        <div className="flex min-w-0 flex-1 flex-col bg-daylight-mesh transition-all duration-200">
+          <main
+            className={`w-full flex-1 px-4 py-6 pb-24 sm:px-6 lg:pb-12 transition-all duration-200 ${
+              desktopSidebarOpen
+                ? 'mx-auto max-w-7xl lg:px-8'
+                : 'max-w-none lg:px-10'
+            }`}
+          >
             {children}
           </main>
 
           <footer className="hidden border-t border-slate-200/80 bg-white/80 px-6 py-5 text-xs text-[#475569] lg:block">
-            <div className="mx-auto flex max-w-7xl items-center justify-between">
+            <div
+              className={`flex w-full items-center justify-between transition-all duration-200 ${
+                desktopSidebarOpen ? 'mx-auto max-w-7xl' : 'max-w-none px-4'
+              }`}
+            >
               <p>
                 © {CURRENT_YEAR} <strong className="text-[#0F172A]">Krikbuzz Live</strong> •{' '}
                 <span className="editorial-italic text-sm text-[#16A34A]">
