@@ -18,22 +18,39 @@ const MOBILE_TABS = [
 ];
 
 export function AppLayout({ children, onSearch }) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
   const { status: socketStatus } = useLiveSocket({
     channel: 'broadcast',
     autoConnect: true,
   });
 
+  const handleToggleSidebar = () => {
+    if (window.matchMedia('(min-width: 1024px)').matches) {
+      setDesktopSidebarOpen((prev) => !prev);
+    } else {
+      setMobileSidebarOpen((prev) => !prev);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#F4F7FB] text-[#0F172A] flex flex-col">
       <Navbar
-        onToggleSidebar={() => setSidebarOpen(true)}
+        onToggleSidebar={handleToggleSidebar}
+        isDesktopSidebarOpen={desktopSidebarOpen}
+        isMobileSidebarOpen={mobileSidebarOpen}
         socketStatus={socketStatus}
         onSearch={onSearch}
       />
 
       <div className="flex flex-1">
-        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+        <Sidebar
+          isDesktopOpen={desktopSidebarOpen}
+          isMobileOpen={mobileSidebarOpen}
+          onCloseDesktop={() => setDesktopSidebarOpen(false)}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
+        />
 
         <div className="flex min-w-0 flex-1 flex-col bg-daylight-mesh">
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:pb-12">

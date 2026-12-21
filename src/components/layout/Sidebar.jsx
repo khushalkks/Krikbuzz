@@ -53,18 +53,25 @@ const TONE_ICON = {
   violet: 'text-violet-600 bg-violet-100/80',
 };
 
-function SidebarContent({ onClose }) {
+function SidebarContent({ onClose, onNavigate, showLogo = false }) {
   return (
     <div className="flex h-full flex-col justify-between p-4">
-      <div className="space-y-6">
-        {/* Mobile drawer header */}
-        <div className="flex items-center justify-between lg:hidden">
-          <BrandLogo />
+      <div className="space-y-5">
+        {/* Top Sidebar Bar with Cross (X) Button */}
+        <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
+          {showLogo ? (
+            <BrandLogo />
+          ) : (
+            <span className="text-xs font-bold uppercase tracking-widest text-[#475569]">
+              Navigation
+            </span>
+          )}
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-[#475569] hover:text-[#0F172A]"
-            aria-label="Close navigation menu"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-[#475569] transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+            aria-label="Close sidebar"
+            title="Close sidebar"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -86,7 +93,7 @@ function SidebarContent({ onClose }) {
                   key={item.id}
                   to={item.path}
                   end={item.path === ROUTES.HOME}
-                  onClick={onClose}
+                  onClick={onNavigate}
                   className={({ isActive }) =>
                     `group flex items-center justify-between rounded-xl border px-2.5 py-2 text-sm font-medium transition-all ${
                       isActive
@@ -146,7 +153,7 @@ function SidebarContent({ onClose }) {
                 <NavLink
                   key={item.id}
                   to={item.path}
-                  onClick={onClose}
+                  onClick={onNavigate}
                   className={({ isActive }) =>
                     `flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-sm font-medium transition-all ${
                       isActive
@@ -183,7 +190,7 @@ function SidebarContent({ onClose }) {
           </p>
           <NavLink
             to={ROUTES.ASK_AI}
-            onClick={onClose}
+            onClick={onNavigate}
             className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#7C3AED] hover:text-[#5B21B6]"
           >
             Open AI Studio
@@ -195,38 +202,58 @@ function SidebarContent({ onClose }) {
   );
 }
 
-export function Sidebar({ isOpen, onClose }) {
+export function Sidebar({
+  isDesktopOpen,
+  isMobileOpen,
+  onCloseDesktop,
+  onCloseMobile,
+}) {
   return (
     <>
-      <aside
-        aria-label="Desktop sidebar"
-        className="hidden w-64 shrink-0 border-r border-slate-200/85 bg-white/90 backdrop-blur-md lg:block"
-      >
-        <div className="sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto">
-          <SidebarContent onClose={undefined} />
-        </div>
-      </aside>
+      {/* Collapsible Desktop Sidebar */}
+      <AnimatePresence initial={false}>
+        {isDesktopOpen && (
+          <motion.aside
+            key="desktop-sidebar"
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 256, opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            aria-label="Desktop sidebar"
+            className="hidden shrink-0 overflow-hidden border-r border-slate-200/85 bg-white/90 backdrop-blur-md lg:block"
+          >
+            <div className="sticky top-16 h-[calc(100vh-4rem)] w-64 overflow-y-auto">
+              <SidebarContent onClose={onCloseDesktop} />
+            </div>
+          </motion.aside>
+        )}
+      </AnimatePresence>
 
+      {/* Mobile Drawer Sidebar */}
       <AnimatePresence>
-        {isOpen && (
+        {isMobileOpen && (
           <div className="fixed inset-0 z-50 lg:hidden">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={onClose}
+              onClick={onCloseMobile}
               className="fixed inset-0 bg-slate-900/35 backdrop-blur-sm"
               aria-hidden="true"
             />
             <motion.aside
-              initial={{ x: -280 }}
+              initial={{ x: -288 }}
               animate={{ x: 0 }}
-              exit={{ x: -280 }}
+              exit={{ x: -288 }}
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}
               aria-label="Mobile navigation drawer"
-              className="relative z-10 h-full w-72 border-r border-slate-200 bg-white shadow-2xl"
+              className="relative z-10 h-full w-72 overflow-y-auto border-r border-slate-200 bg-white shadow-2xl"
             >
-              <SidebarContent onClose={onClose} />
+              <SidebarContent
+                showLogo
+                onClose={onCloseMobile}
+                onNavigate={onCloseMobile}
+              />
             </motion.aside>
           </div>
         )}

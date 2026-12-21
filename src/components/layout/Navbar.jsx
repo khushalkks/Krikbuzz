@@ -1,4 +1,4 @@
-import { Menu, Search, Sparkles, User, Wifi } from 'lucide-react';
+import { Menu, PanelLeftClose, PanelLeftOpen, Search, Sparkles, User, Wifi } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../constants/routes';
@@ -49,7 +49,13 @@ export function BrandLogo() {
   );
 }
 
-export function Navbar({ onToggleSidebar, socketStatus = 'standby', onSearch }) {
+export function Navbar({
+  onToggleSidebar,
+  isDesktopSidebarOpen = true,
+  isMobileSidebarOpen = false,
+  socketStatus = 'standby',
+  onSearch,
+}) {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
 
@@ -67,13 +73,30 @@ export function Navbar({ onToggleSidebar, socketStatus = 'standby', onSearch }) 
     <header className="sticky top-0 z-40 border-b border-slate-200/85 bg-white/90 backdrop-blur-xl">
       <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
         <div className="flex items-center gap-3">
+          {/* Desktop & Mobile Sidebar Toggle */}
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-[#0F172A] transition-colors hover:bg-slate-100 lg:hidden"
-            aria-label="Open navigation menu"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-[#0F172A] transition-colors hover:border-slate-300 hover:bg-slate-100"
+            aria-label={
+              isDesktopSidebarOpen
+                ? 'Toggle navigation sidebar'
+                : 'Open navigation sidebar'
+            }
+            aria-expanded={isDesktopSidebarOpen || isMobileSidebarOpen}
           >
-            <Menu className="h-5 w-5" aria-hidden="true" />
+            <Menu className="h-5 w-5 lg:hidden" aria-hidden="true" />
+            {isDesktopSidebarOpen ? (
+              <PanelLeftClose
+                className="hidden h-5 w-5 text-[#475569] lg:block"
+                aria-hidden="true"
+              />
+            ) : (
+              <PanelLeftOpen
+                className="hidden h-5 w-5 text-[#16A34A] lg:block"
+                aria-hidden="true"
+              />
+            )}
           </button>
           <BrandLogo />
         </div>
