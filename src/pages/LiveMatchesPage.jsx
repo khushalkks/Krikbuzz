@@ -55,6 +55,7 @@ export function LiveMatchesPage({ searchQuery = '' }) {
         isLoading={upcomingMatches.isLoading}
         error={upcomingMatches.error}
         onRetry={upcomingMatches.refetch}
+        searchQuery={searchQuery}
       />
     </div>
   );

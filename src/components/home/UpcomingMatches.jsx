@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { Calendar, Clock, MapPin } from 'lucide-react';
+import { useMemo } from 'react';
 import { DESIGN_TOKENS } from '../../styles/designTokens';
 import { Badge } from '../common/Badge';
 import { Card } from '../common/Card';
@@ -8,7 +9,26 @@ import { ErrorState } from '../common/ErrorState';
 import { MatchCardSkeleton } from '../common/LoadingState';
 import { TeamFlag } from '../common/TeamFlag';
 
-export function UpcomingMatches({ matches, isLoading, error, onRetry }) {
+export function UpcomingMatches({
+  matches,
+  isLoading,
+  error,
+  onRetry,
+  searchQuery = '',
+}) {
+  const filteredMatches = useMemo(() => {
+    if (!Array.isArray(matches)) return [];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return matches;
+    return matches.filter(
+      (f) =>
+        f.series.toLowerCase().includes(q) ||
+        f.homeTeam.name.toLowerCase().includes(q) ||
+        f.awayTeam.name.toLowerCase().includes(q) ||
+        f.venue.toLowerCase().includes(q)
+    );
+  }, [matches, searchQuery]);
+
   return (
     <section aria-labelledby="upcoming-matches-heading" className="space-y-4">
       <div className="flex items-center gap-2.5">
@@ -20,7 +40,10 @@ export function UpcomingMatches({ matches, isLoading, error, onRetry }) {
             id="upcoming-matches-heading"
             className="font-display text-xl font-bold text-[#0F172A]"
           >
-            Upcoming <span className="editorial-italic text-2xl text-[#16A34A]">Fixtures</span>
+            Upcoming{' '}
+            <span className="editorial-italic text-2xl text-[#16A34A]">
+              Fixtures
+            </span>
           </h2>
           <p className="text-xs text-[#475569]">
             Next international and franchise clashes on deck
@@ -40,15 +63,15 @@ export function UpcomingMatches({ matches, isLoading, error, onRetry }) {
           message={error.message}
           onRetry={onRetry}
         />
-      ) : !matches || matches.length === 0 ? (
+      ) : filteredMatches.length === 0 ? (
         <EmptyState
           icon={Calendar}
-          title="No upcoming fixtures scheduled"
-          description="Upcoming international and league schedules will appear here."
+          title="No upcoming fixtures match"
+          description="Upcoming international and league schedules matching your filter will appear here."
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {matches.map((fixture, index) => (
+          {filteredMatches.map((fixture, index) => (
             <motion.div
               key={fixture.id}
               initial={{ opacity: 0, y: 12 }}
@@ -109,7 +132,10 @@ export function UpcomingMatches({ matches, isLoading, error, onRetry }) {
                     {fixture.startTimeLabel}
                   </p>
                   <p className="flex items-center gap-1.5 truncate">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0284C7]" aria-hidden="true" />
+                    <MapPin
+                      className="h-3.5 w-3.5 shrink-0 text-[#0284C7]"
+                      aria-hidden="true"
+                    />
                     <span className="truncate">{fixture.venue}</span>
                   </p>
                 </div>
