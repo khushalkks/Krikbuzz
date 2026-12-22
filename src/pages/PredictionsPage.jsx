@@ -1,54 +1,56 @@
 import { motion } from 'framer-motion';
-import { CheckCircle2, Clock, Flame, Lock, Target, Trophy } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  Flame,
+  Lock,
+  Target,
+  Trophy,
+  Wifi,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
+import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { HeroSkeleton } from '../components/common/LoadingState';
 import { useAsyncData } from '../hooks/useAsyncData';
-import { fetchPredictionsOverview } from '../services/communityService';
+import { useLiveSocket } from '../hooks/useLiveSocket';
+import {
+  fetchPredictionsOverview,
+  submitPrediction,
+} from '../services/communityService';
 import { DESIGN_TOKENS } from '../styles/designTokens';
 
-const OPTIONS = [
-  {
-    id: '0-5',
-    label: '0-5 Runs',
+const OPTION_META = {
+  '0-5': {
     desc: 'Tight yorkers or wicket-maiden pressure',
-    multiplier: '2.8x',
-    tint: 'sky',
   },
-  {
-    id: '6-10',
-    label: '6-10 Runs',
+  '6-10': {
     desc: 'Controlled rotation plus one boundary',
-    multiplier: '1.9x',
-    tint: 'emerald',
   },
-  {
-    id: '11+',
-    label: '11+ Runs',
+  '11+': {
     desc: 'Death-over boundary surge',
-    multiplier: '2.3x',
-    tint: 'violet',
   },
-];
+};
 
 export function PredictionsPage() {
   const { data, isLoading, error, refetch } = useAsyncData(
     fetchPredictionsOverview,
     []
   );
+  const { status: socketStatus } = useLiveSocket({
+    channel: 'predictions',
+    autoConnect: true,
+  });
+
   const [selectedOption, setSelectedOption] = useState(null);
   const [isLocked, setIsLocked] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(18);
-  const [history, setHistory] = useState([]);
-
-  useEffect(() => {
-    if (data?.history) {
-      Promise.resolve().then(() => setHistory(data.history));
-    }
-  }, [data]);
+  const [submittedEntries, setSubmittedEntries] = useState([]);
+  const [submitError, setSubmitError] = useState(null);
 
   useEffect(() => {
     if (isLocked || secondsLeft <= 0) return undefined;
@@ -78,43 +80,58 @@ export function PredictionsPage() {
     );
   }
 
-  const handleLockPrediction = () => {
-    if (!selectedOption || isLocked) return;
-    setIsLocked(true);
-    setHistory((prev) => [
-      {
-        id: `pred-live-${Date.now()}`,
-        match: 'IND vs AUS',
-        over: 'Over 18',
+  const { activeRound } = data;
+  const history = [...submittedEntries, ...(data.history || [])];
+
+  const handleLockPrediction = async () => {
+    if (!selectedOption || isLocked || isSubmitting) return;
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
+      const entry = await submitPrediction({
+        matchId: activeRound.matchId,
+        matchTitle: activeRound.matchTitle,
+        overNumber: activeRound.overNumber,
         pick: selectedOption,
-        actual: 'Pending',
-        status: 'LOCKED',
-        points: 'Pending',
-      },
-      ...prev,
-    ]);
+      });
+      setIsLocked(true);
+      setSubmittedEntries((prev) => [entry, ...prev]);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Unable to lock prediction.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleResetWindow = () => {
     setSelectedOption(null);
     setIsLocked(false);
-    setSecondsLeft(18);
+    setSubmitError(null);
+    setSecondsLeft(activeRound.windowSeconds || 18);
   };
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-violet-50 p-6 shadow-soft">
         <div className="space-y-1">
-          <Badge variant="primary">Next-Over Predictions</Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="primary">Next-Over Predictions</Badge>
+            <Badge variant={socketStatus === 'connected' ? 'ocean' : 'neutral'}>
+              <Wifi className="h-3 w-3" aria-hidden="true" />
+              {socketStatus === 'connected' ? 'Live Lock Sync' : 'Arena Ready'}
+            </Badge>
+          </div>
           <h1 className="font-display text-2xl font-extrabold text-[#0F172A] sm:text-3xl">
-            Forecast Over 18.{' '}
+            Forecast Over {activeRound.overNumber}.{' '}
             <span className="editorial-italic text-3xl text-[#16A34A] sm:text-4xl">
               Lock Your Call.
             </span>
           </h1>
           <p className="text-sm text-[#475569]">
-            {data.activeRound.matchLabel} • Choose 0-5, 6-10, or 11+ runs before
-            the prediction window closes.
+            {activeRound.matchLabel} • Choose 0-5, 6-10, or 11+ runs before the
+            prediction window closes.
           </p>
         </div>
 
@@ -139,7 +156,6 @@ export function PredictionsPage() {
         </div>
       </header>
 
-      {/* Active Over Prediction Arena */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -150,7 +166,7 @@ export function PredictionsPage() {
             <div className="flex items-center gap-2">
               <Target className="h-5 w-5 text-[#16A34A]" aria-hidden="true" />
               <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                How many runs will be scored in Over 18?
+                How many runs will be scored in Over {activeRound.overNumber}?
               </h2>
             </div>
 
@@ -168,13 +184,13 @@ export function PredictionsPage() {
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">
-            {OPTIONS.map((opt) => {
+            {activeRound.options.map((opt) => {
               const isSelected = selectedOption === opt.id;
               return (
                 <button
                   key={opt.id}
                   type="button"
-                  disabled={isLocked}
+                  disabled={isLocked || isSubmitting}
                   onClick={() => setSelectedOption(opt.id)}
                   className={`rounded-2xl border p-5 text-left transition-all ${
                     isSelected
@@ -190,7 +206,9 @@ export function PredictionsPage() {
                       {opt.multiplier}
                     </span>
                   </div>
-                  <p className="mt-2 text-xs text-[#475569]">{opt.desc}</p>
+                  <p className="mt-2 text-xs text-[#475569]">
+                    {OPTION_META[opt.id]?.desc || `${opt.share}% fan share`}
+                  </p>
                   {isSelected && (
                     <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#16A34A]">
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -202,12 +220,18 @@ export function PredictionsPage() {
             })}
           </div>
 
+          {submitError && (
+            <p role="alert" className="text-xs font-semibold text-rose-600">
+              {submitError}
+            </p>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
             <p className="text-xs text-[#475569]">
               {isLocked
                 ? selectedOption
-                  ? `Your call (${selectedOption}) is locked for Over 18.`
-                  : 'Prediction window closed for Over 18.'
+                  ? `Your call (${selectedOption}) is locked for Over ${activeRound.overNumber}.`
+                  : `Prediction window closed for Over ${activeRound.overNumber}.`
                 : 'Select one outcome and lock before the countdown reaches zero.'}
             </p>
             <div className="flex items-center gap-2.5">
@@ -219,18 +243,21 @@ export function PredictionsPage() {
               <Button
                 variant="primary"
                 size="md"
-                disabled={!selectedOption || isLocked}
+                disabled={!selectedOption || isLocked || isSubmitting}
                 onClick={handleLockPrediction}
               >
                 <Lock className="h-4 w-4" aria-hidden="true" />
-                {isLocked ? 'Locked' : 'Lock Prediction'}
+                {isSubmitting
+                  ? 'Locking...'
+                  : isLocked
+                    ? 'Locked'
+                    : 'Lock Prediction'}
               </Button>
             </div>
           </div>
         </Card>
       </motion.div>
 
-      {/* Prediction History */}
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
           <h2 className="font-display text-base font-bold text-[#0F172A]">
@@ -238,39 +265,49 @@ export function PredictionsPage() {
           </h2>
           <Trophy className="h-4 w-4 text-[#D97706]" aria-hidden="true" />
         </div>
-        <div className="divide-y divide-slate-100">
-          {history.map((item) => (
-            <div
-              key={item.id}
-              className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm"
-            >
-              <div>
-                <p className="font-bold text-[#0F172A]">
-                  {item.match} • {item.over}
-                </p>
-                <p className="text-xs text-[#475569]">
-                  Pick: <strong>{item.pick}</strong> • Actual: {item.actual}
-                </p>
+        {history.length === 0 ? (
+          <div className="p-6">
+            <EmptyState
+              icon={Target}
+              title="No predictions yet"
+              description="Lock your first next-over prediction above to start building your history."
+            />
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {history.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm"
+              >
+                <div>
+                  <p className="font-bold text-[#0F172A]">
+                    {item.match} • {item.over}
+                  </p>
+                  <p className="text-xs text-[#475569]">
+                    Pick: <strong>{item.pick}</strong> • Actual: {item.actual}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Badge
+                    variant={
+                      item.status === 'WON'
+                        ? 'primary'
+                        : item.status === 'LOCKED'
+                          ? 'ocean'
+                          : 'neutral'
+                    }
+                  >
+                    {item.status}
+                  </Badge>
+                  <span className="font-mono font-bold tabular-nums text-[#0F172A]">
+                    {item.points}
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center gap-3">
-                <Badge
-                  variant={
-                    item.status === 'WON'
-                      ? 'primary'
-                      : item.status === 'LOCKED'
-                        ? 'ocean'
-                        : 'neutral'
-                  }
-                >
-                  {item.status}
-                </Badge>
-                <span className="font-mono font-bold tabular-nums text-[#0F172A]">
-                  {item.points}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </Card>
     </div>
   );
