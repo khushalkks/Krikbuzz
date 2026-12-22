@@ -1,74 +1,70 @@
 # Krikbuzz Live
 
-A real-time cricket intelligence, interactive prediction, and fan community web application built with React, Vite, Tailwind CSS, Framer Motion, and Recharts.
+A real-time cricket intelligence, interactive prediction, and fan community web application organized into dedicated `frontend/` and `backend/` workspaces.
 
-## Overview
-
-**Krikbuzz Live** delivers a soft, eye-friendly multi-colour daylight studio interface where every major capability lives on its own dedicated page:
-
-- **Project Overview Landing Page (`/`)** — Introduces the platform architecture, 3-step live telemetry workflow, modular feature directory, featured match spotlight, and editorial cricket dispatches.
-- **Live Scores Hub (`/live`)** — Format-filterable (`ALL`, `T20`, `ODI`, `TEST`) live scoreboards and upcoming fixture countdowns.
-- **Match Centre (`/match/:matchId`)** — Large live scoreboard, current batters & bowler telemetry, last 6 balls visualization, and tabbed **Overview**, **Scorecard**, **Commentary**, and **Analytics** (Recharts score worm & over-by-over comparison).
-- **Over Predictions (`/predictions`)** — Next-over (`0-5`, `6-10`, `11+`) forecasting arena with live countdown locking states, points tracking, and history.
-- **Leaderboard (`/leaderboard`)** — Top 3 champions podium and ranked predictors list with accuracy and active streaks.
-- **Live Fan Zone (`/fan-zone`)** — Real-time supporters lounge with live online fan count, team allegiance tags, and timestamped messages.
-- **Ask Krikbuzz AI (`/ask-ai`)** — Conversational cricket analyst with suggested tactical prompts and session history.
-- **Authentication & Profile (`/login`, `/signup`, `/profile`)** — Responsive login/signup forms with client-side validation, user stats, prediction history, and achievement badges.
-
-## Tech Stack
-
-- **Framework:** React 19 + Vite
-- **Routing:** React Router DOM (lazy-loaded route chunks)
-- **Styling:** Tailwind CSS (soft daylight multi-colour palette, `Instrument Serif` + `Outfit` + `Plus Jakarta Sans` + `JetBrains Mono`)
-- **Icons:** Lucide React
-- **Animations:** Framer Motion
-- **Charts:** Recharts
-- **Linting:** Oxlint
-
-## Project Structure
+## Repository Structure
 
 ```text
-src/
-├── components/
-│   ├── common/      # Reusable UI primitives (Badge, Button, Card, BallChip, TeamFlag, states)
-│   ├── home/        # Landing & live overview sections
-│   └── layout/      # Navbar, responsive Sidebar, and AppLayout shell
-├── constants/       # Route paths and navigation metadata
-├── hooks/           # useAsyncData, useHomeData, useLiveSocket (WebSocket hook)
-├── pages/           # Dedicated single-feature route pages
-├── services/        # apiClient, matchService, newsService, communityService, mockData
-└── styles/          # Design tokens
+Criket/
+├── frontend/              # React 19 + Vite + Tailwind CSS Daylight Studio UI
+├── backend/               # Node.js + Express + Mongoose + WebSocket backend
+├── FRONTEND_STATUS.md     # Frontend completion tracker & audit report
+├── BACKEND_STATUS.md      # Backend phase status & integration tracker
+└── README.md
 ```
 
-## Getting Started
+## Frontend (`frontend/`)
 
-1. **Install dependencies**
+- **Project Overview Landing Page (`/`)** — Platform architecture, 3-step telemetry workflow, 6-module feature directory, featured match spotlight, and cricket news.
+- **Live Scores Hub (`/live`)** — Format-filterable (`ALL`, `T20`, `ODI`, `TEST`) live scoreboards and upcoming fixtures.
+- **Match Centre (`/match/:matchId`)** — Large scoreboard, batters/bowler telemetry, last 6 balls, and Overview, Scorecard, Commentary, and Recharts Analytics tabs.
+- **Over Predictions (`/predictions`)** — Next-over (`0-5`, `6-10`, `11+`) prediction arena with countdown locking, points, and history.
+- **Leaderboard (`/leaderboard`)** — Top 3 podium and ranked predictors list.
+- **Live Fan Zone (`/fan-zone`)** — Multi-room supporters lounge with live fan count and timestamped chat.
+- **Ask Krikbuzz AI (`/ask-ai`)** — Conversational cricket analyst with suggested prompts and session history.
+- **Authentication & Profile (`/login`, `/signup`, `/profile`)** — Validated login/signup forms, favorite team preferences, achievement cards, and prediction history.
 
-   ```bash
-   npm install
-   ```
+### Run Frontend
 
-2. **Start the development server**
-
-   ```bash
-   npm run dev
-   ```
-
-   Open `http://localhost:5173/` in your browser.
-
-3. **Test, Lint & Production Build**
-
-   ```bash
-   npm test
-   npm run lint
-   npm run build
-   ```
-
-## Backend & WebSocket Integration (Optional)
-
-The frontend runs out of the box with separated mock service datasets in `src/services/mockData.js`. To connect a live backend API or WebSocket stream, configure:
-
-```env
-VITE_API_BASE_URL=https://your-api.example.com
-VITE_WS_URL=wss://your-ws.example.com
+```bash
+cd frontend
+npm install
+npm run dev
 ```
+
+Frontend verification:
+
+```bash
+cd frontend
+npm test
+npm run lint
+npm run build
+```
+
+## Backend (`backend/`)
+
+Phase 1 foundation includes:
+
+- ES module Express server with `helmet`, `cors`, `morgan`, and `express-rate-limit`
+- Zod-validated environment configuration (`backend/.env.example`)
+- MongoDB Atlas connection management via Mongoose
+- `GET /api/health` returning non-sensitive application and database status
+- Centralized 404 & global error handling and graceful `SIGINT`/`SIGTERM` shutdown
+
+### Run Backend
+
+```bash
+cd backend
+npm install
+cp .env.example .env
+npm run dev
+```
+
+Backend tests:
+
+```bash
+cd backend
+npm test
+```
+
+See [backend/README.md](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/README.md) for full backend setup and environment documentation.
