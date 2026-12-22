@@ -56,9 +56,10 @@ src/
 
    Open `http://localhost:5173/` in your browser.
 
-3. **Lint & Production Build**
+3. **Test, Lint & Production Build**
 
    ```bash
+   npm test
    npm run lint
    npm run build
    ```
