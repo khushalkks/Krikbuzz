@@ -73,8 +73,13 @@ export const MOCK_LIVE_MATCHES = [
     format: 'ODI',
     status: 'LIVE',
     venue: "Lord's Cricket Ground, London",
+    toss: 'England won the toss and elected to bat',
+    target: 313,
+    equation: 'South Africa need 68 runs in 70 balls',
     statusNote: 'South Africa trail by 68 runs with 11.4 overs left',
     runRate: '6.18',
+    requiredRunRate: '5.83',
+    partnership: '72 runs (61 balls)',
     homeTeam: {
       code: 'ENG',
       name: 'England',
@@ -93,6 +98,9 @@ export const MOCK_LIVE_MATCHES = [
       overs: '38.2',
       isBatting: true,
     },
+    striker: { name: 'H. Klaasen', runs: 64, balls: 42, fours: 5, sixes: 3, strikeRate: '152.4' },
+    nonStriker: { name: 'D. Miller', runs: 31, balls: 27, fours: 3, sixes: 1, strikeRate: '114.8' },
+    bowler: { name: 'M. Wood', overs: '7.2', maidens: 0, runs: 44, wickets: 2, economy: '6.00' },
     recentBalls: ['0', '1', '4', '1', '0', '2'],
   },
   {
@@ -101,8 +109,13 @@ export const MOCK_LIVE_MATCHES = [
     format: 'TEST',
     status: 'LIVE',
     venue: 'Rawalpindi Cricket Stadium',
+    toss: 'Pakistan won the toss and elected to bat',
+    target: null,
+    equation: 'Pakistan lead by 94 runs',
     statusNote: 'Session 2 • Pakistan lead by 94 runs',
     runRate: '3.92',
+    requiredRunRate: '—',
+    partnership: '66 runs (112 balls)',
     homeTeam: {
       code: 'PAK',
       name: 'Pakistan',
@@ -121,6 +134,9 @@ export const MOCK_LIVE_MATCHES = [
       overs: '108.4',
       isBatting: false,
     },
+    striker: { name: 'B. Azam', runs: 48, balls: 71, fours: 6, sixes: 0, strikeRate: '67.6' },
+    nonStriker: { name: 'S. Shakeel', runs: 29, balls: 49, fours: 3, sixes: 0, strikeRate: '59.2' },
+    bowler: { name: 'M. Henry', overs: '9.3', maidens: 2, runs: 28, wickets: 1, economy: '2.95' },
     recentBalls: ['0', '0', '4', '0', '1', '0'],
   },
   {
@@ -129,8 +145,13 @@ export const MOCK_LIVE_MATCHES = [
     format: 'T20',
     status: 'LIVE',
     venue: 'Wankhede Stadium, Mumbai',
+    toss: 'Chennai Kings won the toss and elected to field',
+    target: 205,
+    equation: 'Chennai Kings need 205 runs in 120 balls',
     statusNote: 'Innings Break • Mumbai set 205 target',
     runRate: '10.20',
+    requiredRunRate: '10.25',
+    partnership: '88 runs (44 balls)',
     homeTeam: {
       code: 'MUM',
       name: 'Mumbai Royals',
@@ -149,6 +170,9 @@ export const MOCK_LIVE_MATCHES = [
       overs: '0.0',
       isBatting: true,
     },
+    striker: { name: 'R. Gaikwad', runs: 0, balls: 0, fours: 0, sixes: 0, strikeRate: '0.0' },
+    nonStriker: { name: 'D. Conway', runs: 0, balls: 0, fours: 0, sixes: 0, strikeRate: '0.0' },
+    bowler: { name: 'J. Bumrah', overs: '0.0', maidens: 0, runs: 0, wickets: 0, economy: '0.00' },
     recentBalls: ['6', '2', '1', '4', 'W', '6'],
   },
 ];
@@ -248,7 +272,11 @@ export const MOCK_CRICKET_NEWS = [
 ];
 
 export const MOCK_PREDICTION_HIGHLIGHT = {
+  matchId: 'ind-aus-t20-live',
+  matchTitle: 'IND vs AUS',
+  overNumber: 18,
   matchLabel: 'IND vs AUS • Over 18',
+  windowSeconds: 18,
   activePlayers: 14820,
   rewardPool: '50,000 pts',
   topAccuracy: '78.4%',
@@ -259,78 +287,151 @@ export const MOCK_PREDICTION_HIGHLIGHT = {
   ],
 };
 
-export const MOCK_MATCH_CENTRE_DETAIL = {
-  pitchReport: 'True bounce with mild seam early; dew expected under lights favouring strokeplay.',
-  weather: '21°C • Clear Evening • Wind 11 km/h NW',
-  umpires: 'Richard Kettleborough, Paul Reiffel',
-  battingCard: [
-    { name: 'R. Sharma (c)', status: 'c Inglis b Hazlewood', runs: 36, balls: 19, fours: 4, sixes: 2, sr: '189.5' },
-    { name: 'Y. Jaiswal', status: 'b Starc', runs: 22, balls: 14, fours: 3, sixes: 1, sr: '157.1' },
-    { name: 'S. Yadav', status: 'not out', runs: 68, balls: 34, fours: 6, sixes: 4, sr: '200.0', isStriker: true },
-    { name: 'R. Pant (wk)', status: 'c Marsh b Zampa', runs: 18, balls: 13, fours: 2, sixes: 0, sr: '138.5' },
-    { name: 'S. Dube', status: 'c Maxwell b Cummins', runs: 5, balls: 5, fours: 0, sixes: 0, sr: '100.0' },
-    { name: 'H. Pandya', status: 'not out', runs: 24, balls: 11, fours: 2, sixes: 2, sr: '218.2', isNonStriker: true },
-  ],
-  bowlingCard: [
-    { name: 'M. Starc', overs: '4.0', maidens: 0, runs: 41, wickets: 1, econ: '10.25' },
-    { name: 'J. Hazlewood', overs: '4.0', maidens: 0, runs: 32, wickets: 1, econ: '8.00' },
-    { name: 'P. Cummins', overs: '3.2', maidens: 0, runs: 34, wickets: 2, econ: '10.20', isCurrent: true },
-    { name: 'A. Zampa', overs: '4.0', maidens: 0, runs: 43, wickets: 1, econ: '10.75' },
-    { name: 'G. Maxwell', overs: '2.0', maidens: 0, runs: 23, wickets: 0, econ: '11.50' },
-  ],
-  commentary: [
-    {
-      over: '17.2',
-      outcome: '4',
-      bowler: 'Cummins',
-      batter: 'S. Yadav',
-      text: 'FOUR! Trademark wristy flick over backward square leg — picks the slower cutter early and clears the ring with ease.',
-    },
-    {
-      over: '17.1',
-      outcome: '2',
-      bowler: 'Cummins',
-      batter: 'S. Yadav',
-      text: 'Clipped firmly into the deep mid-wicket pocket; excellent hustle turns a comfortable single into two.',
-    },
-    {
-      over: '16.6',
-      outcome: '6',
-      bowler: 'Starc',
-      batter: 'H. Pandya',
-      text: 'SIX! High and handsome over long-on! Starc misses the yorker by inches and Pandya launches it 92 meters.',
-    },
-    {
-      over: '16.5',
-      outcome: 'W',
-      bowler: 'Starc',
-      batter: 'S. Dube',
-      text: 'OUT! Pace off into the pitch, Dube slices high toward extra cover where Marsh settles calmly underneath.',
-    },
-    {
-      over: '16.4',
-      outcome: '4',
-      bowler: 'Starc',
-      batter: 'S. Yadav',
-      text: 'FOUR! Opens the bat face late and threads third man right past the diving fielder.',
-    },
-    {
-      over: '16.3',
-      outcome: '1',
-      bowler: 'Starc',
-      batter: 'H. Pandya',
-      text: 'Driven crisply down to long-off for a brisk single.',
-    },
-  ],
-  overAnalytics: [
-    { over: '1', ind: 8, aus: 6, indTotal: 8, ausTotal: 6 },
-    { over: '3', ind: 12, aus: 9, indTotal: 29, ausTotal: 24 },
-    { over: '6', ind: 11, aus: 10, indTotal: 58, ausTotal: 52 },
-    { over: '9', ind: 7, aus: 11, indTotal: 82, ausTotal: 81 },
-    { over: '12', ind: 13, aus: 8, indTotal: 116, ausTotal: 108 },
-    { over: '15', ind: 14, aus: 12, indTotal: 149, ausTotal: 144 },
-    { over: '17', ind: 15, aus: 11, indTotal: 173, ausTotal: 168 },
-  ],
+export const MOCK_MATCH_DETAILS_BY_ID = {
+  'ind-aus-t20-live': {
+    battingTeamName: 'India',
+    bowlingTeamName: 'Australia',
+    momentumSummary:
+      'Suryakumar & Pandya have accelerated to 12.96 runs per over in the last 4 overs.',
+    pitchReport: 'True bounce with mild seam early; dew expected under lights favouring strokeplay.',
+    weather: '21°C • Clear Evening • Wind 11 km/h NW',
+    umpires: 'Richard Kettleborough, Paul Reiffel',
+    battingCard: [
+      { name: 'R. Sharma (c)', status: 'c Inglis b Hazlewood', runs: 36, balls: 19, fours: 4, sixes: 2, sr: '189.5' },
+      { name: 'Y. Jaiswal', status: 'b Starc', runs: 22, balls: 14, fours: 3, sixes: 1, sr: '157.1' },
+      { name: 'S. Yadav', status: 'not out', runs: 68, balls: 34, fours: 6, sixes: 4, sr: '200.0', isStriker: true },
+      { name: 'R. Pant (wk)', status: 'c Marsh b Zampa', runs: 18, balls: 13, fours: 2, sixes: 0, sr: '138.5' },
+      { name: 'S. Dube', status: 'c Maxwell b Cummins', runs: 5, balls: 5, fours: 0, sixes: 0, sr: '100.0' },
+      { name: 'H. Pandya', status: 'not out', runs: 24, balls: 11, fours: 2, sixes: 2, sr: '218.2', isNonStriker: true },
+    ],
+    bowlingCard: [
+      { name: 'M. Starc', overs: '4.0', maidens: 0, runs: 41, wickets: 1, econ: '10.25' },
+      { name: 'J. Hazlewood', overs: '4.0', maidens: 0, runs: 32, wickets: 1, econ: '8.00' },
+      { name: 'P. Cummins', overs: '3.2', maidens: 0, runs: 34, wickets: 2, econ: '10.20', isCurrent: true },
+      { name: 'A. Zampa', overs: '4.0', maidens: 0, runs: 43, wickets: 1, econ: '10.75' },
+      { name: 'G. Maxwell', overs: '2.0', maidens: 0, runs: 23, wickets: 0, econ: '11.50' },
+    ],
+    commentary: [
+      { over: '17.2', outcome: '4', bowler: 'Cummins', batter: 'S. Yadav', text: 'FOUR! Trademark wristy flick over backward square leg — picks the slower cutter early.' },
+      { over: '17.1', outcome: '2', bowler: 'Cummins', batter: 'S. Yadav', text: 'Clipped firmly into deep mid-wicket; crisp running yields two.' },
+      { over: '16.6', outcome: '6', bowler: 'Starc', batter: 'H. Pandya', text: 'SIX! High and handsome over long-on! Starc misses the yorker by inches.' },
+      { over: '16.5', outcome: 'W', bowler: 'Starc', batter: 'S. Dube', text: 'OUT! Pace off into the pitch, Dube slices high to extra cover where Marsh settles underneath.' },
+      { over: '16.4', outcome: '4', bowler: 'Starc', batter: 'S. Yadav', text: 'FOUR! Opens the bat face late and threads third man past the diving fielder.' },
+    ],
+    overAnalytics: [
+      { over: '1', home: 8, away: 6, homeTotal: 8, awayTotal: 6 },
+      { over: '3', home: 12, away: 9, homeTotal: 29, awayTotal: 24 },
+      { over: '6', home: 11, away: 10, homeTotal: 58, awayTotal: 52 },
+      { over: '9', home: 7, away: 11, homeTotal: 82, awayTotal: 81 },
+      { over: '12', home: 13, away: 8, homeTotal: 116, awayTotal: 108 },
+      { over: '15', home: 14, away: 12, homeTotal: 149, awayTotal: 144 },
+      { over: '17', home: 15, away: 11, homeTotal: 173, awayTotal: 168 },
+    ],
+  },
+  'eng-sa-odi-live': {
+    battingTeamName: 'South Africa',
+    bowlingTeamName: 'England',
+    momentumSummary:
+      'Klaasen & Miller have rebuilt cleanly through the middle overs against England’s express pace.',
+    pitchReport: 'Classic Lord’s slope offers seam movement early before flattening for strokeplay.',
+    weather: '18°C • Partly Cloudy • Breeze 14 km/h SW',
+    umpires: 'Kumar Dharmasena, Alex Wharf',
+    battingCard: [
+      { name: 'Q. de Kock (wk)', status: 'c Buttler b Archer', runs: 44, balls: 38, fours: 6, sixes: 1, sr: '115.8' },
+      { name: 'T. Bavuma (c)', status: 'lbw Rashid', runs: 39, balls: 47, fours: 4, sixes: 0, sr: '83.0' },
+      { name: 'R. van der Dussen', status: 'c Root b Wood', runs: 35, balls: 41, fours: 3, sixes: 0, sr: '85.4' },
+      { name: 'A. Markram', status: 'b Rashid', runs: 22, balls: 24, fours: 2, sixes: 0, sr: '91.7' },
+      { name: 'H. Klaasen', status: 'not out', runs: 64, balls: 42, fours: 5, sixes: 3, sr: '152.4', isStriker: true },
+      { name: 'D. Miller', status: 'not out', runs: 31, balls: 27, fours: 3, sixes: 1, sr: '114.8', isNonStriker: true },
+    ],
+    bowlingCard: [
+      { name: 'J. Archer', overs: '8.0', maidens: 1, runs: 49, wickets: 1, econ: '6.13' },
+      { name: 'M. Wood', overs: '7.2', maidens: 0, runs: 44, wickets: 2, econ: '6.00', isCurrent: true },
+      { name: 'A. Rashid', overs: '9.0', maidens: 0, runs: 52, wickets: 2, econ: '5.78' },
+      { name: 'L. Livingstone', overs: '7.0', maidens: 0, runs: 48, wickets: 0, econ: '6.86' },
+      { name: 'S. Curran', overs: '7.0', maidens: 0, runs: 46, wickets: 0, econ: '6.57' },
+    ],
+    commentary: [
+      { over: '38.2', outcome: '2', bowler: 'Wood', batter: 'H. Klaasen', text: 'Guided square behind point off the back foot for a comfortable brace.' },
+      { over: '38.1', outcome: '0', bowler: 'Wood', batter: 'H. Klaasen', text: 'Sharp 147 km/h bumper; Klaasen ducks cleanly inside the line.' },
+      { over: '37.6', outcome: '1', bowler: 'Rashid', batter: 'H. Klaasen', text: 'Tossed up outside off, eased down to long-off for one.' },
+      { over: '37.5', outcome: '4', bowler: 'Rashid', batter: 'H. Klaasen', text: 'FOUR! Swept powerfully past deep square leg off the googly.' },
+    ],
+    overAnalytics: [
+      { over: '5', home: 28, away: 26, homeTotal: 28, awayTotal: 26 },
+      { over: '10', home: 30, away: 32, homeTotal: 58, awayTotal: 58 },
+      { over: '20', home: 58, away: 54, homeTotal: 116, awayTotal: 112 },
+      { over: '30', home: 66, away: 68, homeTotal: 182, awayTotal: 180 },
+      { over: '38', home: 60, away: 65, homeTotal: 242, awayTotal: 245 },
+    ],
+  },
+  'pak-nz-test-live': {
+    battingTeamName: 'Pakistan',
+    bowlingTeamName: 'New Zealand',
+    momentumSummary:
+      'Babar Azam & Saud Shakeel are calmly extending Pakistan’s second-innings advantage on Day 3.',
+    pitchReport: 'Dry Rawalpindi surface offering steady turn for spinners and reverse swing for pacers.',
+    weather: '24°C • Clear Afternoon • Wind 8 km/h E',
+    umpires: 'Rod Tucker, Michael Gough',
+    battingCard: [
+      { name: 'A. Shafique', status: 'c Blundell b Southee', runs: 19, balls: 34, fours: 3, sixes: 0, sr: '55.9' },
+      { name: 'S. Ayub', status: 'b Henry', runs: 12, balls: 17, fours: 2, sixes: 0, sr: '70.6' },
+      { name: 'B. Azam', status: 'not out', runs: 48, balls: 71, fours: 6, sixes: 0, sr: '67.6', isStriker: true },
+      { name: 'S. Shakeel', status: 'not out', runs: 29, balls: 49, fours: 3, sixes: 0, sr: '59.2', isNonStriker: true },
+    ],
+    bowlingCard: [
+      { name: 'T. Southee', overs: '8.0', maidens: 2, runs: 31, wickets: 1, econ: '3.88' },
+      { name: 'M. Henry', overs: '9.3', maidens: 2, runs: 28, wickets: 1, econ: '2.95', isCurrent: true },
+      { name: 'A. Patel', overs: '7.0', maidens: 1, runs: 34, wickets: 0, econ: '4.86' },
+      { name: 'G. Phillips', overs: '4.0', maidens: 0, runs: 17, wickets: 0, econ: '4.25' },
+    ],
+    commentary: [
+      { over: '28.3', outcome: '0', bowler: 'Henry', batter: 'B. Azam', text: 'Length ball just outside off, Babar defends right under his eyes.' },
+      { over: '28.2', outcome: '1', bowler: 'Henry', batter: 'S. Shakeel', text: 'Soft hands into the gully gap for a single.' },
+      { over: '28.1', outcome: '0', bowler: 'Henry', batter: 'S. Shakeel', text: 'Solid forward stride to block out the angled-in delivery.' },
+      { over: '27.6', outcome: '4', bowler: 'Patel', batter: 'B. Azam', text: 'FOUR! Timed exquisitely through extra cover off the front foot.' },
+    ],
+    overAnalytics: [
+      { over: '5', home: 18, away: 15, homeTotal: 18, awayTotal: 15 },
+      { over: '10', home: 22, away: 19, homeTotal: 40, awayTotal: 34 },
+      { over: '15', home: 20, away: 24, homeTotal: 60, awayTotal: 58 },
+      { over: '20', home: 21, away: 25, homeTotal: 81, awayTotal: 83 },
+      { over: '28', home: 31, away: 29, homeTotal: 112, awayTotal: 112 },
+    ],
+  },
+  'mi-csk-t20-live': {
+    battingTeamName: 'Mumbai Royals',
+    bowlingTeamName: 'Chennai Kings',
+    momentumSummary:
+      'Mumbai Royals closed with 64 runs in the final 4 overs to set a steep 205 chase at Wankhede.',
+    pitchReport: 'Red-soil Wankhede track with true bounce and rapid outfield under coastal breeze.',
+    weather: '27°C • Humid Night • Wind 16 km/h W',
+    umpires: 'Nitin Menon, Virender Sharma',
+    battingCard: [
+      { name: 'I. Kishan (wk)', status: 'c Dhoni b Pathirana', runs: 52, balls: 29, fours: 6, sixes: 3, sr: '179.3' },
+      { name: 'R. Sharma', status: 'c Jadeja b Chahar', runs: 38, balls: 24, fours: 4, sixes: 2, sr: '158.3' },
+      { name: 'T. Varma', status: 'b Jadeja', runs: 44, balls: 27, fours: 4, sixes: 2, sr: '163.0' },
+      { name: 'T. David', status: 'not out', runs: 49, balls: 21, fours: 3, sixes: 5, sr: '233.3', isStriker: true },
+    ],
+    bowlingCard: [
+      { name: 'D. Chahar', overs: '4.0', maidens: 0, runs: 39, wickets: 1, econ: '9.75' },
+      { name: 'M. Pathirana', overs: '4.0', maidens: 0, runs: 44, wickets: 2, econ: '11.00' },
+      { name: 'R. Jadeja', overs: '4.0', maidens: 0, runs: 31, wickets: 1, econ: '7.75' },
+      { name: 'M. Theekshana', overs: '4.0', maidens: 0, runs: 42, wickets: 1, econ: '10.50' },
+    ],
+    commentary: [
+      { over: '20.0', outcome: '6', bowler: 'Pathirana', batter: 'T. David', text: 'SIX! Low full toss launched deep into the Garware Pavilion!' },
+      { over: '19.5', outcome: 'W', bowler: 'Pathirana', batter: 'N. Wadhera', text: 'OUT! Pinpoint yorker crashes into leg stump.' },
+      { over: '19.4', outcome: '4', bowler: 'Pathirana', batter: 'T. David', text: 'FOUR! Driven past mid-off with brute force.' },
+    ],
+    overAnalytics: [
+      { over: '3', home: 28, away: 0, homeTotal: 28, awayTotal: 0 },
+      { over: '6', home: 34, away: 0, homeTotal: 62, awayTotal: 0 },
+      { over: '12', home: 52, away: 0, homeTotal: 114, awayTotal: 0 },
+      { over: '16', home: 40, away: 0, homeTotal: 154, awayTotal: 0 },
+      { over: '20', home: 50, away: 0, homeTotal: 204, awayTotal: 0 },
+    ],
+  },
 };
 
 export const MOCK_PREDICTION_HISTORY = [
@@ -350,40 +451,76 @@ export const MOCK_LEADERBOARD = [
   { rank: 7, name: 'Priya Nair', handle: '@priya_googly', points: 11340, accuracy: 64.7, streak: 1, badge: 'Rising Star', team: 'IND' },
 ];
 
-export const MOCK_FAN_CHAT = [
-  {
-    id: 'msg-1',
-    user: 'Ananya Verma',
-    team: 'IND',
-    badge: 'Top 1%',
-    message: 'SKY reading the slower cutter at the MCG like it is a bowling machine!',
-    timestamp: '16:41',
-  },
-  {
-    id: 'msg-2',
-    user: 'Mitchell Vance',
-    team: 'AUS',
-    badge: 'MCG Member',
-    message: 'Cummins needs to go wide yorker from round the wicket now — straight boundary is too tempting.',
-    timestamp: '16:42',
-  },
-  {
-    id: 'msg-3',
-    user: 'Liam Gallagher',
-    team: 'ENG',
-    badge: 'Analyst',
-    message: 'Just locked 11+ for Over 18! Both batters are striking above 200.',
-    timestamp: '16:43',
-  },
-  {
-    id: 'msg-4',
-    user: 'Kabir Sharma',
-    team: 'IND',
-    badge: 'Oracle',
-    message: '23 needed off 16 balls with Pandya at the other end. What a finish brewing!',
-    timestamp: '16:44',
-  },
+export const MOCK_FAN_ROOMS = [
+  { id: 'ind-aus-t20-live', label: 'IND vs AUS • MCG', onlineCount: 2418 },
+  { id: 'eng-sa-odi-live', label: "ENG vs SA • Lord's", onlineCount: 1184 },
+  { id: 'pak-nz-test-live', label: 'PAK vs NZ • Test Day 3', onlineCount: 892 },
 ];
+
+export const MOCK_FAN_CHAT_BY_ROOM = {
+  'ind-aus-t20-live': [
+    {
+      id: 'msg-1',
+      user: 'Ananya Verma',
+      team: 'IND',
+      badge: 'Top 1%',
+      message: 'SKY reading the slower cutter at the MCG like it is a bowling machine!',
+      timestamp: '16:41',
+    },
+    {
+      id: 'msg-2',
+      user: 'Mitchell Vance',
+      team: 'AUS',
+      badge: 'MCG Member',
+      message: 'Cummins needs to go wide yorker from round the wicket now — straight boundary is too tempting.',
+      timestamp: '16:42',
+    },
+    {
+      id: 'msg-3',
+      user: 'Liam Gallagher',
+      team: 'ENG',
+      badge: 'Analyst',
+      message: 'Just locked 11+ for Over 18! Both batters are striking above 200.',
+      timestamp: '16:43',
+    },
+    {
+      id: 'msg-4',
+      user: 'Kabir Sharma',
+      team: 'IND',
+      badge: 'Oracle',
+      message: '23 needed off 16 balls with Pandya at the other end. What a finish brewing!',
+      timestamp: '16:44',
+    },
+  ],
+  'eng-sa-odi-live': [
+    {
+      id: 'msg-eng-1',
+      user: 'Liam Gallagher',
+      team: 'ENG',
+      badge: 'Analyst',
+      message: 'Mark Wood hitting 147 km/h down the slope — huge spell for England.',
+      timestamp: '16:38',
+    },
+    {
+      id: 'msg-eng-2',
+      user: 'Devon Brooks',
+      team: 'SA',
+      badge: 'Scout',
+      message: 'If Klaasen stays until Over 46, South Africa chase this comfortably.',
+      timestamp: '16:40',
+    },
+  ],
+  'pak-nz-test-live': [
+    {
+      id: 'msg-pak-1',
+      user: 'Zoya Khan',
+      team: 'PAK',
+      badge: 'Strategist',
+      message: 'Babar Azam’s cover drive off Ajaz Patel was pure Test-match craft.',
+      timestamp: '16:35',
+    },
+  ],
+};
 
 export const MOCK_AI_SUGGESTIONS = [
   'Analyze India’s win probability & death-over strategy at the MCG',
@@ -391,6 +528,33 @@ export const MOCK_AI_SUGGESTIONS = [
   'What run range is statistically most likely for Over 18?',
   'How does evening dew impact pace bowlers in Melbourne?',
 ];
+
+export const MOCK_AI_RESPONSES = [
+  {
+    keywords: ['cummins', 'surya', 'matchup'],
+    answer:
+      'Suryakumar Yadav holds a 176.4 strike rate against Pat Cummins in T20s when pace-off deliveries land outside off stump, using the fine leg and backward square pockets effectively. Cummins’ strongest counter is the hard-length fourth-stump channel with deep square protection.',
+    confidence: 'High • Telemetry Verified',
+  },
+  {
+    keywords: ['over 18', 'range'],
+    answer:
+      'Across the last 12 T20Is at Melbourne under evening dew, Over 18 averages 11.4 runs when two set batters are at the crease. Given the 23-off-16 equation, 6–10 and 11+ cover ~79% of projected simulations.',
+    confidence: 'Model Projection • 10,000 sims',
+  },
+  {
+    keywords: ['dew'],
+    answer:
+      'Evening dew reduces seam grip and skids the ball onto the bat quicker after Over 12. Spinners lose ~18% turn rate, while yorkers become higher-variance for pacers due to wet ball release.',
+    confidence: 'Pitch Telemetry Insight',
+  },
+];
+
+export const MOCK_AI_DEFAULT_RESPONSE = {
+  answer:
+    'India enter the final 16 balls with a 58% live win probability at the MCG. Retaining both Suryakumar Yadav (68* off 34) and Hardik Pandya (24* off 11) gives them access to both square and straight boundaries against Australia’s death bowling.',
+  confidence: 'Broadcast AI Brief',
+};
 
 export const MOCK_USER_PROFILE = {
   name: 'Khushal Sahu',
