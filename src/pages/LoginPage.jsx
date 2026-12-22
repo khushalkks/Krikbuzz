@@ -5,13 +5,15 @@ import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { ROUTES } from '../constants/routes';
+import { loginUser } from '../services/authService';
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
-  const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [authResult, setAuthResult] = useState(null);
 
   const validate = () => {
     const next = {};
@@ -25,10 +27,21 @@ export function LoginPage() {
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (validate()) {
-      setSubmitted(true);
+    if (!validate() || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setErrors({});
+    try {
+      const result = await loginUser({ email: email.trim(), password });
+      setAuthResult(result);
+    } catch (err) {
+      setErrors({
+        form: err instanceof Error ? err.message : 'Unable to sign in.',
+      });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -48,7 +61,7 @@ export function LoginPage() {
           </p>
         </div>
 
-        {submitted ? (
+        {authResult ? (
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-3">
             <CheckCircle2
               className="mx-auto h-8 w-8 text-[#16A34A]"
@@ -57,16 +70,18 @@ export function LoginPage() {
             <p className="font-display text-base font-bold text-[#0F172A]">
               Validation Passed
             </p>
-            <p className="text-xs text-[#475569]">
-              Ready to authenticate <strong>{email}</strong> once connected to
-              your backend auth endpoint.
-            </p>
+            <p className="text-xs text-[#475569]">{authResult.message}</p>
             <Button to={ROUTES.PROFILE} variant="primary" size="sm">
               View Player Profile
             </Button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            {errors.form && (
+              <p role="alert" className="text-xs font-semibold text-rose-600">
+                {errors.form}
+              </p>
+            )}
             <div>
               <label
                 htmlFor="login-email"
@@ -125,9 +140,15 @@ export function LoginPage() {
               )}
             </div>
 
-            <Button type="submit" variant="primary" size="lg" className="w-full">
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={isSubmitting}
+            >
               <LogIn className="h-4 w-4" aria-hidden="true" />
-              Sign In
+              {isSubmitting ? 'Validating...' : 'Sign In'}
             </Button>
           </form>
         )}

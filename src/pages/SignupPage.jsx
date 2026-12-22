@@ -1,10 +1,11 @@
-import { CheckCircle2, UserPlus } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { ROUTES } from '../constants/routes';
+import { registerUser } from '../services/authService';
 
 export function SignupPage() {
   const [form, setForm] = useState({
@@ -13,8 +14,10 @@ export function SignupPage() {
     password: '',
     confirmPassword: '',
   });
+  const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
-  const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [signupResult, setSignupResult] = useState(null);
 
   const validate = () => {
     const next = {};
@@ -34,10 +37,25 @@ export function SignupPage() {
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (validate()) {
-      setSubmitted(true);
+    if (!validate() || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setErrors({});
+    try {
+      const result = await registerUser({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+      });
+      setSignupResult(result);
+    } catch (err) {
+      setErrors({
+        form: err instanceof Error ? err.message : 'Unable to register.',
+      });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -53,11 +71,12 @@ export function SignupPage() {
             </span>
           </h1>
           <p className="text-xs text-[#475569]">
-            Compete in Next-Over Predictions and track seasonal leaderboard badges.
+            Compete in Next-Over Predictions and track seasonal leaderboard
+            badges.
           </p>
         </div>
 
-        {submitted ? (
+        {signupResult ? (
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-3">
             <CheckCircle2
               className="mx-auto h-8 w-8 text-[#16A34A]"
@@ -66,21 +85,48 @@ export function SignupPage() {
             <p className="font-display text-base font-bold text-[#0F172A]">
               Account Details Validated
             </p>
-            <p className="text-xs text-[#475569]">
-              Welcome, <strong>{form.name}</strong>! Your registration payload is
-              ready for backend integration.
-            </p>
+            <p className="text-xs text-[#475569]">{signupResult.message}</p>
             <Button to={ROUTES.HOME} variant="primary" size="sm">
               Return to Overview
             </Button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            {errors.form && (
+              <p role="alert" className="text-xs font-semibold text-rose-600">
+                {errors.form}
+              </p>
+            )}
             {[
-              { id: 'signup-name', key: 'name', label: 'Full Name', type: 'text', placeholder: 'Khushal Sahu' },
-              { id: 'signup-email', key: 'email', label: 'Email Address', type: 'email', placeholder: 'you@example.com' },
-              { id: 'signup-password', key: 'password', label: 'Password (8+ chars)', type: 'password', placeholder: '••••••••' },
-              { id: 'signup-confirm', key: 'confirmPassword', label: 'Confirm Password', type: 'password', placeholder: '••••••••' },
+              {
+                id: 'signup-name',
+                key: 'name',
+                label: 'Full Name',
+                type: 'text',
+                placeholder: 'Khushal Sahu',
+              },
+              {
+                id: 'signup-email',
+                key: 'email',
+                label: 'Email Address',
+                type: 'email',
+                placeholder: 'you@example.com',
+              },
+              {
+                id: 'signup-password',
+                key: 'password',
+                label: 'Password (8+ chars)',
+                type: showPassword ? 'text' : 'password',
+                placeholder: '••••••••',
+                toggleable: true,
+              },
+              {
+                id: 'signup-confirm',
+                key: 'confirmPassword',
+                label: 'Confirm Password',
+                type: showPassword ? 'text' : 'password',
+                placeholder: '••••••••',
+              },
             ].map((field) => (
               <div key={field.key}>
                 <label
@@ -89,16 +135,39 @@ export function SignupPage() {
                 >
                   {field.label}
                 </label>
-                <input
-                  id={field.id}
-                  type={field.type}
-                  value={form[field.key]}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, [field.key]: e.target.value }))
-                  }
-                  placeholder={field.placeholder}
-                  className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-[#0F172A] focus:border-[#16A34A] focus:outline-none"
-                />
+                <div className="relative mt-1.5">
+                  <input
+                    id={field.id}
+                    type={field.type}
+                    value={form[field.key]}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))
+                    }
+                    placeholder={field.placeholder}
+                    className={`h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-[#0F172A] focus:border-[#16A34A] focus:outline-none ${
+                      field.toggleable ? 'pr-10' : ''
+                    }`}
+                  />
+                  {field.toggleable && (
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0F172A]"
+                      aria-label={
+                        showPassword ? 'Hide password' : 'Show password'
+                      }
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  )}
+                </div>
                 {errors[field.key] && (
                   <p className="mt-1 text-xs font-medium text-rose-600">
                     {errors[field.key]}
@@ -107,9 +176,15 @@ export function SignupPage() {
               </div>
             ))}
 
-            <Button type="submit" variant="primary" size="lg" className="w-full">
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={isSubmitting}
+            >
               <UserPlus className="h-4 w-4" aria-hidden="true" />
-              Create Account
+              {isSubmitting ? 'Validating...' : 'Create Account'}
             </Button>
           </form>
         )}
