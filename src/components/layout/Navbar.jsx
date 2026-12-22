@@ -1,5 +1,12 @@
-import { Menu, PanelLeftClose, PanelLeftOpen, Search, Sparkles, User, Wifi } from 'lucide-react';
-import { useState } from 'react';
+import {
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  Sparkles,
+  User,
+  Wifi,
+} from 'lucide-react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../constants/routes';
 import { Badge } from '../common/Badge';
@@ -55,16 +62,13 @@ export function Navbar({
   isMobileSidebarOpen = false,
   socketStatus = 'standby',
   onSearch,
+  searchQuery = '',
 }) {
-  const [query, setQuery] = useState('');
   const navigate = useNavigate();
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    if (onSearch) {
-      onSearch(query.trim());
-    }
-    if (query.trim()) {
+    if (searchQuery.trim()) {
       navigate(ROUTES.LIVE);
     }
   };
@@ -73,7 +77,6 @@ export function Navbar({
     <header className="sticky top-0 z-40 border-b border-slate-200/85 bg-white/90 backdrop-blur-xl">
       <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
         <div className="flex items-center gap-3">
-          {/* Desktop & Mobile Sidebar Toggle */}
           <button
             type="button"
             onClick={onToggleSidebar}
@@ -101,7 +104,6 @@ export function Navbar({
           <BrandLogo />
         </div>
 
-        {/* Desktop quick links */}
         <nav
           aria-label="Primary quick links"
           className="hidden items-center gap-1 xl:flex"
@@ -131,7 +133,6 @@ export function Navbar({
           ))}
         </nav>
 
-        {/* Search + Right actions */}
         <div className="flex items-center gap-2 sm:gap-2.5">
           <form
             onSubmit={handleSearchSubmit}
@@ -148,11 +149,8 @@ export function Navbar({
             <input
               id="global-match-search"
               type="search"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                if (onSearch) onSearch(e.target.value);
-              }}
+              value={searchQuery}
+              onChange={(e) => onSearch?.(e.target.value)}
               placeholder="Search teams or matches..."
               className="h-9 w-48 rounded-xl border border-slate-200 bg-[#F4F7FB] pl-9 pr-3 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#0284C7] focus:bg-white focus:outline-none lg:w-56"
             />

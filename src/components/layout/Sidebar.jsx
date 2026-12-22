@@ -6,13 +6,14 @@ import {
   LogIn,
   MessageSquare,
   Radio,
+  Search,
   Sparkles,
   Target,
   Trophy,
   User,
   X,
 } from 'lucide-react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import {
   ACCOUNT_NAV_ITEMS,
   ROUTES,
@@ -53,7 +54,24 @@ const TONE_ICON = {
   violet: 'text-violet-600 bg-violet-100/80',
 };
 
-function SidebarContent({ onClose, onNavigate, showLogo = false }) {
+function SidebarContent({
+  onClose,
+  onNavigate,
+  showLogo = false,
+  liveCount = null,
+  onSearch,
+  searchQuery = '',
+}) {
+  const navigate = useNavigate();
+
+  const handleMobileSearchSubmit = (e) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      navigate(ROUTES.LIVE);
+      onNavigate?.();
+    }
+  };
+
   return (
     <div className="flex h-full flex-col justify-between p-4">
       <div className="space-y-5">
@@ -77,6 +95,31 @@ function SidebarContent({ onClose, onNavigate, showLogo = false }) {
           </button>
         </div>
 
+        {/* Mobile Search inside drawer */}
+        {showLogo && (
+          <form
+            onSubmit={handleMobileSearchSubmit}
+            className="relative md:hidden"
+            role="search"
+          >
+            <label htmlFor="mobile-match-search" className="sr-only">
+              Search matches, teams, or news
+            </label>
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              id="mobile-match-search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearch?.(e.target.value)}
+              placeholder="Search teams or matches..."
+              className="h-9 w-full rounded-xl border border-slate-200 bg-[#F4F7FB] pl-9 pr-3 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#0284C7] focus:bg-white focus:outline-none"
+            />
+          </form>
+        )}
+
         {/* Dedicated Pages Navigation */}
         <div>
           <p className="mb-2.5 px-2.5 text-[11px] font-bold uppercase tracking-widest text-[#64748B]">
@@ -87,6 +130,10 @@ function SidebarContent({ onClose, onNavigate, showLogo = false }) {
               const Icon = ICON_MAP[item.icon] || Radio;
               const activeStyle = TONE_ACTIVE[item.tone] || TONE_ACTIVE.emerald;
               const iconStyle = TONE_ICON[item.tone] || TONE_ICON.emerald;
+              const resolvedBadge =
+                item.id === 'live' && liveCount !== null
+                  ? `${liveCount} LIVE`
+                  : item.badge;
 
               return (
                 <NavLink
@@ -116,7 +163,7 @@ function SidebarContent({ onClose, onNavigate, showLogo = false }) {
                         </span>
                         <span>{item.label}</span>
                       </span>
-                      {item.badge && (
+                      {resolvedBadge && (
                         <Badge
                           variant={
                             item.tone === 'coral'
@@ -130,7 +177,7 @@ function SidebarContent({ onClose, onNavigate, showLogo = false }) {
                           pulse={item.tone === 'coral'}
                           className="px-2 py-0 text-[10px]"
                         >
-                          {item.badge}
+                          {resolvedBadge}
                         </Badge>
                       )}
                     </>
@@ -183,10 +230,14 @@ function SidebarContent({ onClose, onNavigate, showLogo = false }) {
             <Sparkles className="h-4 w-4 text-[#7C3AED]" aria-hidden="true" />
           </div>
           <p className="mt-2.5 font-display text-sm font-bold text-[#0F172A]">
-            Ask <span className="editorial-italic text-base text-[#7C3AED]">Krikbuzz AI</span>
+            Ask{' '}
+            <span className="editorial-italic text-base text-[#7C3AED]">
+              Krikbuzz AI
+            </span>
           </p>
           <p className="mt-1 text-xs leading-relaxed text-[#475569]">
-            Instant pitch telemetry, batter matchups, and over-by-over tactical briefs.
+            Instant pitch telemetry, batter matchups, and over-by-over tactical
+            briefs.
           </p>
           <NavLink
             to={ROUTES.ASK_AI}
@@ -207,10 +258,12 @@ export function Sidebar({
   isMobileOpen,
   onCloseDesktop,
   onCloseMobile,
+  liveCount = null,
+  onSearch,
+  searchQuery = '',
 }) {
   return (
     <>
-      {/* Collapsible Desktop Sidebar */}
       <AnimatePresence initial={false}>
         {isDesktopOpen && (
           <motion.aside
@@ -223,13 +276,15 @@ export function Sidebar({
             className="hidden shrink-0 overflow-hidden border-r border-slate-200/85 bg-white/90 backdrop-blur-md lg:block"
           >
             <div className="sticky top-16 h-[calc(100vh-4rem)] w-64 overflow-y-auto">
-              <SidebarContent onClose={onCloseDesktop} />
+              <SidebarContent
+                onClose={onCloseDesktop}
+                liveCount={liveCount}
+              />
             </div>
           </motion.aside>
         )}
       </AnimatePresence>
 
-      {/* Mobile Drawer Sidebar */}
       <AnimatePresence>
         {isMobileOpen && (
           <div className="fixed inset-0 z-50 lg:hidden">
@@ -253,6 +308,9 @@ export function Sidebar({
                 showLogo
                 onClose={onCloseMobile}
                 onNavigate={onCloseMobile}
+                liveCount={liveCount}
+                onSearch={onSearch}
+                searchQuery={searchQuery}
               />
             </motion.aside>
           </div>

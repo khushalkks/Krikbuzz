@@ -1,8 +1,17 @@
-import { Activity, Compass, MessageSquare, Radio, Sparkles, Target } from 'lucide-react';
+import {
+  Activity,
+  Compass,
+  MessageSquare,
+  Radio,
+  Sparkles,
+  Target,
+} from 'lucide-react';
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { ROUTES } from '../../constants/routes';
+import { useAsyncData } from '../../hooks/useAsyncData';
 import { useLiveSocket } from '../../hooks/useLiveSocket';
+import { fetchLiveMatches } from '../../services/matchService';
 import { Navbar } from './Navbar';
 import { Sidebar } from './Sidebar';
 
@@ -17,7 +26,7 @@ const MOBILE_TABS = [
   { label: 'Ask AI', to: ROUTES.ASK_AI, icon: Sparkles },
 ];
 
-export function AppLayout({ children, onSearch }) {
+export function AppLayout({ children, onSearch, searchQuery = '' }) {
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
@@ -25,6 +34,9 @@ export function AppLayout({ children, onSearch }) {
     channel: 'broadcast',
     autoConnect: true,
   });
+
+  const { data: liveMatches } = useAsyncData(fetchLiveMatches, []);
+  const liveCount = Array.isArray(liveMatches) ? liveMatches.length : null;
 
   const handleToggleSidebar = () => {
     if (window.matchMedia('(min-width: 1024px)').matches) {
@@ -42,6 +54,7 @@ export function AppLayout({ children, onSearch }) {
         isMobileSidebarOpen={mobileSidebarOpen}
         socketStatus={socketStatus}
         onSearch={onSearch}
+        searchQuery={searchQuery}
       />
 
       <div className="flex flex-1">
@@ -50,6 +63,9 @@ export function AppLayout({ children, onSearch }) {
           isMobileOpen={mobileSidebarOpen}
           onCloseDesktop={() => setDesktopSidebarOpen(false)}
           onCloseMobile={() => setMobileSidebarOpen(false)}
+          liveCount={liveCount}
+          onSearch={onSearch}
+          searchQuery={searchQuery}
         />
 
         <div className="flex min-w-0 flex-1 flex-col bg-daylight-mesh transition-all duration-200">
@@ -70,7 +86,8 @@ export function AppLayout({ children, onSearch }) {
               }`}
             >
               <p>
-                © {CURRENT_YEAR} <strong className="text-[#0F172A]">Krikbuzz Live</strong> •{' '}
+                © {CURRENT_YEAR}{' '}
+                <strong className="text-[#0F172A]">Krikbuzz Live</strong> •{' '}
                 <span className="editorial-italic text-sm text-[#16A34A]">
                   Real-Time Cricket Intelligence & Fan Arena
                 </span>
@@ -79,13 +96,22 @@ export function AppLayout({ children, onSearch }) {
                 <NavLink to={ROUTES.LIVE} className="hover:text-[#0F172A]">
                   Live Hub
                 </NavLink>
-                <NavLink to={ROUTES.MATCH_CENTRE_DEFAULT} className="hover:text-[#0F172A]">
+                <NavLink
+                  to={ROUTES.MATCH_CENTRE_DEFAULT}
+                  className="hover:text-[#0F172A]"
+                >
                   Match Centre
                 </NavLink>
-                <NavLink to={ROUTES.PREDICTIONS} className="hover:text-[#0F172A]">
+                <NavLink
+                  to={ROUTES.PREDICTIONS}
+                  className="hover:text-[#0F172A]"
+                >
                   Predictions
                 </NavLink>
-                <NavLink to={ROUTES.LEADERBOARD} className="hover:text-[#0F172A]">
+                <NavLink
+                  to={ROUTES.LEADERBOARD}
+                  className="hover:text-[#0F172A]"
+                >
                   Leaderboard
                 </NavLink>
                 <NavLink to={ROUTES.ASK_AI} className="hover:text-[#0F172A]">
@@ -112,7 +138,9 @@ export function AppLayout({ children, onSearch }) {
                 end={tab.to === ROUTES.HOME}
                 className={({ isActive }) =>
                   `flex flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors ${
-                    isActive ? 'text-[#16A34A] font-semibold' : 'text-[#64748B]'
+                    isActive
+                      ? 'text-[#16A34A] font-semibold'
+                      : 'text-[#64748B]'
                   }`
                 }
               >
