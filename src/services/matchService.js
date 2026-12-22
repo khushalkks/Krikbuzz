@@ -2,28 +2,11 @@ import { apiRequest, isBackendConfigured } from './apiClient';
 import {
   MOCK_FEATURED_MATCH,
   MOCK_LIVE_MATCHES,
-  MOCK_MATCH_CENTRE_DETAIL,
+  MOCK_MATCH_DETAILS_BY_ID,
   MOCK_PREDICTION_HIGHLIGHT,
   MOCK_UPCOMING_MATCHES,
 } from './mockData';
-
-function delayWithSignal(ms, signal) {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(new DOMException('Aborted', 'AbortError'));
-      return;
-    }
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer);
-        reject(new DOMException('Aborted', 'AbortError'));
-      },
-      { once: true }
-    );
-  });
-}
+import { delayWithSignal } from './serviceUtils';
 
 export async function fetchFeaturedMatch({ signal } = {}) {
   if (isBackendConfigured()) {
@@ -59,20 +42,27 @@ export async function fetchPredictionHighlight({ signal } = {}) {
 
 export async function fetchMatchCentreData(matchId, { signal } = {}) {
   if (isBackendConfigured()) {
-    return apiRequest(`/matches/${encodeURIComponent(matchId)}/centre`, { signal });
+    return apiRequest(`/matches/${encodeURIComponent(matchId)}/centre`, {
+      signal,
+    });
   }
-  await delayWithSignal(200, signal);
+  await delayWithSignal(180, signal);
 
-  const baseMatch =
+  const match =
     MOCK_FEATURED_MATCH.id === matchId
       ? MOCK_FEATURED_MATCH
-      : MOCK_LIVE_MATCHES.find((m) => m.id === matchId) || MOCK_FEATURED_MATCH;
+      : MOCK_LIVE_MATCHES.find((m) => m.id === matchId) || null;
+
+  if (!match) {
+    return null;
+  }
+
+  const details =
+    MOCK_MATCH_DETAILS_BY_ID[match.id] ||
+    MOCK_MATCH_DETAILS_BY_ID[MOCK_FEATURED_MATCH.id];
 
   return {
-    match: structuredClone({
-      ...MOCK_FEATURED_MATCH,
-      ...baseMatch,
-    }),
-    details: structuredClone(MOCK_MATCH_CENTRE_DETAIL),
+    match: structuredClone(match),
+    details: structuredClone(details),
   };
 }
