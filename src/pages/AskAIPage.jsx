@@ -1,5 +1,5 @@
-import { Bot, History, Send, Sparkles, User } from 'lucide-react';
-import { useState } from 'react';
+import { Bot, History, RotateCcw, Send, Sparkles, User } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
@@ -8,6 +8,13 @@ import { HeroSkeleton } from '../components/common/LoadingState';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { askCricketAi, fetchAiAssistantInit } from '../services/communityService';
 
+const WELCOME_MESSAGE = {
+  id: 'welcome',
+  role: 'assistant',
+  text: 'Welcome to Krikbuzz AI Studio. Ask me about live win probabilities, pitch behaviour, batter-bowler matchups, or Over 18 projections.',
+  meta: 'Broadcast Analyst Ready',
+};
+
 export function AskAIPage() {
   const { data, isLoading, error, refetch } = useAsyncData(
     fetchAiAssistantInit,
@@ -15,14 +22,14 @@ export function AskAIPage() {
   );
   const [prompt, setPrompt] = useState('');
   const [isThinking, setIsThinking] = useState(false);
-  const [threads, setThreads] = useState([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      text: 'Welcome to Krikbuzz AI Studio. Ask me about live win probabilities, pitch behaviour, batter-bowler matchups, or Over 18 projections.',
-      meta: 'Broadcast Analyst Ready',
-    },
-  ]);
+  const [threads, setThreads] = useState([WELCOME_MESSAGE]);
+  const activeAbortRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      activeAbortRef.current?.abort();
+    };
+  }, []);
 
   if (isLoading) return <HeroSkeleton />;
   if (error || !data) {
@@ -39,6 +46,10 @@ export function AskAIPage() {
     const clean = questionText.trim();
     if (!clean || isThinking) return;
 
+    activeAbortRef.current?.abort();
+    const controller = new AbortController();
+    activeAbortRef.current = controller;
+
     const userMsg = {
       id: `user-${Date.now()}`,
       role: 'user',
@@ -49,7 +60,7 @@ export function AskAIPage() {
     setIsThinking(true);
 
     try {
-      const res = await askCricketAi(clean);
+      const res = await askCricketAi(clean, { signal: controller.signal });
       setThreads((prev) => [
         ...prev,
         {
@@ -59,7 +70,8 @@ export function AskAIPage() {
           meta: res.confidence,
         },
       ]);
-    } catch {
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
       setThreads((prev) => [
         ...prev,
         {
@@ -74,26 +86,43 @@ export function AskAIPage() {
     }
   };
 
+  const handleClearChat = () => {
+    activeAbortRef.current?.abort();
+    setIsThinking(false);
+    setThreads([WELCOME_MESSAGE]);
+  };
+
   const userPromptsHistory = threads.filter((t) => t.role === 'user');
 
   return (
     <div className="space-y-6">
-      <header className="rounded-3xl border border-violet-200 bg-gradient-to-r from-violet-50/80 via-white to-sky-50/70 p-6 shadow-soft">
-        <Badge variant="secondary">Ask Krikbuzz AI</Badge>
-        <h1 className="mt-2 font-display text-2xl font-extrabold text-[#0F172A] sm:text-3xl">
-          Tactical Cricket{' '}
-          <span className="editorial-italic text-3xl text-[#7C3AED] sm:text-4xl">
-            Intelligence Studio
-          </span>
-        </h1>
-        <p className="mt-1 text-sm text-[#475569]">
-          Explore real-time strategy, matchup splits, and pitch analytics through
-          conversational AI.
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-violet-200 bg-gradient-to-r from-violet-50/80 via-white to-sky-50/70 p-6 shadow-soft">
+        <div>
+          <Badge variant="secondary">Ask Krikbuzz AI</Badge>
+          <h1 className="mt-2 font-display text-2xl font-extrabold text-[#0F172A] sm:text-3xl">
+            Tactical Cricket{' '}
+            <span className="editorial-italic text-3xl text-[#7C3AED] sm:text-4xl">
+              Intelligence Studio
+            </span>
+          </h1>
+          <p className="mt-1 text-sm text-[#475569]">
+            Explore real-time strategy, matchup splits, and pitch analytics
+            through conversational AI.
+          </p>
+        </div>
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleClearChat}
+          disabled={userPromptsHistory.length === 0 && !isThinking}
+        >
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          Clear Chat
+        </Button>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Chat History & Suggested Prompts */}
         <aside className="space-y-4 lg:col-span-4">
           <Card tint="violet" className="p-4 space-y-3">
             <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#7C3AED]">
@@ -138,7 +167,6 @@ export function AskAIPage() {
           </Card>
         </aside>
 
-        {/* Chat Interface */}
         <Card className="flex h-[520px] flex-col overflow-hidden lg:col-span-8">
           <div className="flex-1 space-y-4 overflow-y-auto p-5">
             {threads.map((msg) => (
