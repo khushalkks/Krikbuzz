@@ -1,5 +1,5 @@
-import { MessageSquare, Send, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { MessageSquare, Send, Users, Wifi } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
@@ -7,21 +7,26 @@ import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { HeroSkeleton } from '../components/common/LoadingState';
 import { useAsyncData } from '../hooks/useAsyncData';
-import { fetchFanChatFeed } from '../services/communityService';
+import { useLiveSocket } from '../hooks/useLiveSocket';
+import { fetchFanChatFeed, postFanMessage } from '../services/communityService';
 
 export function FanZonePage() {
-  const { data, isLoading, error, refetch } = useAsyncData(
-    fetchFanChatFeed,
-    []
-  );
-  const [messages, setMessages] = useState([]);
+  const [activeRoomId, setActiveRoomId] = useState('ind-aus-t20-live');
+  const [localMessagesByRoom, setLocalMessagesByRoom] = useState({});
   const [draft, setDraft] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const messagesContainerRef = useRef(null);
 
-  useEffect(() => {
-    if (data?.messages) {
-      Promise.resolve().then(() => setMessages(data.messages));
-    }
-  }, [data]);
+  const { data, isLoading, error, refetch } = useAsyncData(
+    ({ signal }) => fetchFanChatFeed(activeRoomId, { signal }),
+    [activeRoomId]
+  );
+
+  const { status: socketStatus, sendMessage: sendSocketMessage } =
+    useLiveSocket({
+      channel: `fan-zone:${activeRoomId}`,
+      autoConnect: true,
+    });
 
   if (isLoading) return <HeroSkeleton />;
   if (error || !data) {
@@ -34,37 +39,62 @@ export function FanZonePage() {
     );
   }
 
-  const handleSend = (e) => {
+  const messages = [
+    ...(data.messages || []),
+    ...(localMessagesByRoom[activeRoomId] || []),
+  ];
+
+  const handleSend = async (e) => {
     e.preventDefault();
     const text = draft.trim();
-    if (!text) return;
-    const now = new Date();
-    const timestamp = now.toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    if (!text || isSending) return;
 
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `msg-${Date.now()}`,
-        user: 'You (Khushal)',
-        team: 'IND',
-        badge: 'Live Fan',
+    setIsSending(true);
+    try {
+      const created = await postFanMessage({
+        roomId: activeRoomId,
         message: text,
-        timestamp,
-      },
-    ]);
-    setDraft('');
+        user: data.currentUser.name,
+        team: data.currentUser.team,
+        badge: data.currentUser.badge,
+      });
+
+      sendSocketMessage({
+        type: 'CHAT_MESSAGE',
+        roomId: activeRoomId,
+        payload: created,
+      });
+
+      setLocalMessagesByRoom((prev) => ({
+        ...prev,
+        [activeRoomId]: [...(prev[activeRoomId] || []), created],
+      }));
+      setDraft('');
+
+      requestAnimationFrame(() => {
+        if (messagesContainerRef.current) {
+          messagesContainerRef.current.scrollTop =
+            messagesContainerRef.current.scrollHeight;
+        }
+      });
+    } finally {
+      setIsSending(false);
+    }
   };
 
   return (
     <div className="w-full space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-pink-200 bg-gradient-to-r from-pink-50/80 via-white to-sky-50/70 p-6 shadow-soft">
         <div className="space-y-1">
-          <Badge variant="live" pulse>
-            Live Fan Zone
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="live" pulse>
+              Live Fan Zone
+            </Badge>
+            <Badge variant={socketStatus === 'connected' ? 'primary' : 'ocean'}>
+              <Wifi className="h-3 w-3" aria-hidden="true" />
+              {socketStatus === 'connected' ? 'WS Connected' : 'Room Sync'}
+            </Badge>
+          </div>
           <h1 className="font-display text-2xl font-extrabold text-[#0F172A] sm:text-3xl">
             Stadium{' '}
             <span className="editorial-italic text-3xl text-[#E11D48] sm:text-4xl">
@@ -72,7 +102,8 @@ export function FanZonePage() {
             </span>
           </h1>
           <p className="text-sm text-[#475569]">
-            IND vs AUS • Share live reactions with fans around the globe.
+            {data.activeRoom.label} • Share live reactions with fans around the
+            globe.
           </p>
         </div>
 
@@ -85,8 +116,38 @@ export function FanZonePage() {
         </div>
       </header>
 
+      {/* Match Room Switcher */}
+      <div
+        role="tablist"
+        aria-label="Select Fan Zone match room"
+        className="flex flex-wrap gap-2"
+      >
+        {data.rooms.map((room) => {
+          const active = room.id === activeRoomId;
+          return (
+            <button
+              key={room.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveRoomId(room.id)}
+              className={`rounded-xl border px-4 py-2 text-xs font-semibold transition-all ${
+                active
+                  ? 'border-[#E11D48] bg-rose-50 text-[#E11D48] shadow-sm'
+                  : 'border-slate-200 bg-white text-[#475569] hover:border-slate-300 hover:text-[#0F172A]'
+              }`}
+            >
+              {room.label}
+            </button>
+          );
+        })}
+      </div>
+
       <Card className="flex h-[520px] flex-col overflow-hidden">
-        <div className="flex-1 space-y-3 overflow-y-auto p-5">
+        <div
+          ref={messagesContainerRef}
+          className="flex-1 space-y-3 overflow-y-auto p-5"
+        >
           {messages.length === 0 ? (
             <EmptyState
               icon={MessageSquare}
@@ -133,12 +194,17 @@ export function FanZonePage() {
             type="text"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Share your live match take..."
+            placeholder={`Share your take in ${data.activeRoom.label}...`}
             className="h-11 flex-1 rounded-xl border border-slate-200 bg-[#F4F7FB] px-4 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#0284C7] focus:bg-white focus:outline-none"
           />
-          <Button type="submit" variant="primary" size="md" disabled={!draft.trim()}>
+          <Button
+            type="submit"
+            variant="primary"
+            size="md"
+            disabled={!draft.trim() || isSending}
+          >
             <Send className="h-4 w-4" aria-hidden="true" />
-            <span>Send</span>
+            <span>{isSending ? 'Sending...' : 'Send'}</span>
           </Button>
         </form>
       </Card>
