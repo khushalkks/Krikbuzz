@@ -1,12 +1,26 @@
+import crypto from 'node:crypto';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
+  CHAT_SPAM_CONFIG,
   WS_LIMITS,
   WS_SERVER_EVENT_TYPES,
 } from '../constants/appConstants.js';
 import { env } from '../config/env.js';
 import { Ball } from '../models/Ball.js';
+import { ChatRoom } from '../models/ChatRoom.js';
 import { Match } from '../models/Match.js';
 import { OutboxEvent } from '../models/OutboxEvent.js';
+import { User } from '../models/User.js';
+import {
+  addMessageReaction,
+  deleteChatMessage,
+  editChatMessage,
+  getChatRoomDetails,
+  getRoomMessagesHistory,
+  removeMessageReaction,
+  sendChatMessage,
+} from '../services/chatService.js';
+import { voteInChatPoll } from '../services/chatPollService.js';
 import { getMatchScorecard } from '../services/matchService.js';
 import { getInningsScorecard } from '../services/scoringService.js';
 import { consumeWsTicket } from '../services/wsTicketService.js';
@@ -14,6 +28,18 @@ import { wsClientMessageSchema } from '../validators/wsValidators.js';
 import { buildServerEvent } from './eventEnvelope.js';
 import { createOutboxPublisher } from './outboxPublisher.js';
 import { createWsMetrics, logWsEvent } from './wsMetrics.js';
+
+const activeEngines = new Set();
+
+export function getActiveRoomOnlineCount(roomId) {
+  if (!roomId) return 0;
+  let maxCount = 0;
+  for (const engine of activeEngines) {
+    const count = engine.getRoomOnlineCount(roomId);
+    if (count > maxCount) maxCount = count;
+  }
+  return maxCount;
+}
 
 function parseAllowedOrigins(clientUrl) {
   return new Set(
@@ -90,7 +116,28 @@ export function attachWebSocketServer(
   const allowedOrigins = parseAllowedOrigins(clientUrl);
   const metrics = createWsMetrics();
   const rooms = new Map(); // matchId -> Set<WebSocket>
-  const clientStates = new Map(); // WebSocket -> { auth, subscribedMatches, bufferingMatches, sentEventIds, isAlive }
+  const chatRooms = new Map(); // roomId -> Set<WebSocket>
+  const typingByRoom = new Map(); // roomId -> Map<userId, { userId, username, timerId }>
+  const lastTypingBroadcastAt = new Map(); // `${roomId}:${userId}` -> timestamp
+  const clientStates = new Map(); // WebSocket -> state
+
+  function getRoomOnlineCount(roomId) {
+    const key = String(roomId);
+    const set = chatRooms.get(key);
+    if (!set || set.size === 0) return 0;
+    const distinctParticipants = new Set();
+    for (const sock of set) {
+      if (sock.readyState !== WebSocket.OPEN) continue;
+      const st = clientStates.get(sock);
+      if (!st) continue;
+      if (st.auth?.authenticated && st.auth?.userId) {
+        distinctParticipants.add(`u:${st.auth.userId}`);
+      } else {
+        distinctParticipants.add(`anon:${st.clientId}`);
+      }
+    }
+    return distinctParticipants.size;
+  }
 
   metrics.activeRoomCounts = () => {
     const counts = {};
@@ -122,17 +169,38 @@ export function attachWebSocketServer(
     return true;
   }
 
-  function sendError(ws, code, message, matchId = null) {
+  function sendError(ws, code, message, matchId = null, roomId = null) {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     ws.send(
       JSON.stringify(
         buildServerEvent({
           type: WS_SERVER_EVENT_TYPES.ERROR,
           matchId,
+          roomId,
           payload: { code, message },
         })
       )
     );
+  }
+
+  function broadcastToChatRoom(envelope) {
+    const roomId = envelope?.roomId ? String(envelope.roomId) : null;
+    if (!roomId) return;
+    const room = chatRooms.get(roomId);
+    if (!room || room.size === 0) return;
+
+    for (const ws of room) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      const state = clientStates.get(ws);
+      if (!state) continue;
+
+      if (state.bufferingChatRooms.has(roomId)) {
+        state.bufferingChatRooms.get(roomId).push(envelope);
+        continue;
+      }
+
+      sendJson(ws, envelope);
+    }
   }
 
   function broadcastToMatchRoom(envelope) {
@@ -152,6 +220,94 @@ export function attachWebSocketServer(
       }
 
       sendJson(ws, envelope);
+    }
+  }
+
+  function broadcastEvent(envelope) {
+    if (envelope?.roomId) {
+      broadcastToChatRoom(envelope);
+    } else if (envelope?.matchId) {
+      broadcastToMatchRoom(envelope);
+    }
+  }
+
+  function addSocketToChatRoom(ws, roomId) {
+    const key = String(roomId);
+    if (!chatRooms.has(key)) {
+      chatRooms.set(key, new Set());
+    }
+    chatRooms.get(key).add(ws);
+    const state = clientStates.get(ws);
+    if (state) {
+      state.subscribedChatRooms.add(key);
+    }
+  }
+
+  function emitTypingUpdate(roomId) {
+    const key = String(roomId);
+    const roomTyping = typingByRoom.get(key);
+    const list = roomTyping
+      ? Array.from(roomTyping.values()).map((entry) => ({
+          userId: entry.userId,
+          username: entry.username,
+        }))
+      : [];
+    broadcastToChatRoom(
+      buildServerEvent({
+        type: WS_SERVER_EVENT_TYPES.CHAT_TYPING_UPDATED,
+        roomId: key,
+        payload: {
+          roomId: key,
+          typingUsers: list,
+        },
+      })
+    );
+  }
+
+  function clearUserTypingInRoom(roomId, userId) {
+    const key = String(roomId);
+    const uid = String(userId);
+    const roomTyping = typingByRoom.get(key);
+    if (!roomTyping || !roomTyping.has(uid)) return false;
+    const existing = roomTyping.get(uid);
+    if (existing?.timerId) clearTimeout(existing.timerId);
+    roomTyping.delete(uid);
+    if (roomTyping.size === 0) {
+      typingByRoom.delete(key);
+    }
+    emitTypingUpdate(key);
+    return true;
+  }
+
+  function removeSocketFromChatRoom(ws, roomId, { notifyLeave = true } = {}) {
+    const key = String(roomId);
+    const state = clientStates.get(ws);
+    const wasMember = state?.subscribedChatRooms?.has(key) || false;
+    const room = chatRooms.get(key);
+    if (room) {
+      room.delete(ws);
+      if (room.size === 0) {
+        chatRooms.delete(key);
+      }
+    }
+    if (state) {
+      state.subscribedChatRooms.delete(key);
+      state.bufferingChatRooms.delete(key);
+      if (state.auth?.authenticated && state.auth?.userId) {
+        clearUserTypingInRoom(key, state.auth.userId);
+      }
+    }
+    if (notifyLeave && wasMember) {
+      broadcastToChatRoom(
+        buildServerEvent({
+          type: WS_SERVER_EVENT_TYPES.CHAT_USER_LEFT,
+          roomId: key,
+          payload: {
+            roomId: key,
+            onlineCount: getRoomOnlineCount(key),
+          },
+        })
+      );
     }
   }
 
@@ -186,6 +342,9 @@ export function attachWebSocketServer(
     if (state) {
       for (const matchId of Array.from(state.subscribedMatches)) {
         removeSocketFromRoom(ws, matchId);
+      }
+      for (const roomId of Array.from(state.subscribedChatRooms || [])) {
+        removeSocketFromChatRoom(ws, roomId, { notifyLeave: true });
       }
       clientStates.delete(ws);
     }
@@ -423,12 +582,267 @@ export function attachWebSocketServer(
     }
   }
 
+  async function sendRoomSnapshotAndDrainBuffer(
+    ws,
+    roomId,
+    watermark,
+    reason = 'INITIAL_JOIN'
+  ) {
+    const state = clientStates.get(ws);
+    if (!state) return;
+
+    const roomDetails = await getChatRoomDetails(roomId, getRoomOnlineCount);
+    const history = await getRoomMessagesHistory(roomId, { limit: 30 });
+
+    sendJson(
+      ws,
+      buildServerEvent({
+        type: WS_SERVER_EVENT_TYPES.CHAT_ROOM_UPDATED,
+        roomId,
+        sequenceNumber: watermark,
+        payload: {
+          room: roomDetails,
+          recentMessages: history.messages,
+          onlineCount: getRoomOnlineCount(roomId),
+          snapshotReason: reason,
+        },
+      })
+    );
+
+    const buffered = (state.bufferingChatRooms.get(roomId) || [])
+      .filter((e) => Number(e.sequenceNumber || 0) > watermark)
+      .sort((a, b) => Number(a.sequenceNumber || 0) - Number(b.sequenceNumber || 0));
+
+    state.bufferingChatRooms.delete(roomId);
+    for (const ev of buffered) {
+      sendJson(ws, ev);
+    }
+
+    sendJson(
+      ws,
+      buildServerEvent({
+        type: WS_SERVER_EVENT_TYPES.SUBSCRIBED,
+        roomId,
+        sequenceNumber: buffered.at(-1)?.sequenceNumber ?? watermark,
+        payload: {
+          mode: 'ROOM_SNAPSHOT',
+          roomId,
+          watermarkSequence: watermark,
+        },
+      })
+    );
+  }
+
+  async function handleJoinRoom(ws, { roomId, lastSequenceNumber }) {
+    const state = clientStates.get(ws);
+    if (!state) return;
+
+    const room = await ChatRoom.findById(roomId);
+    if (!room || !room.isActive) {
+      sendError(ws, 'ROOM_NOT_FOUND', `Chat room not found: ${roomId}`, null, roomId);
+      return;
+    }
+
+    state.bufferingChatRooms.set(roomId, []);
+    addSocketToChatRoom(ws, roomId);
+
+    try {
+      const latestOutbox = await OutboxEvent.findOne({ roomId })
+        .sort({ sequenceNumber: -1 });
+      const watermark = Math.max(
+        Number(room.nextSequenceNumber) || 0,
+        Number(latestOutbox?.sequenceNumber) || 0
+      );
+
+      if (lastSequenceNumber === undefined || lastSequenceNumber === null) {
+        await sendRoomSnapshotAndDrainBuffer(ws, roomId, watermark, 'INITIAL_JOIN');
+      } else if (lastSequenceNumber > watermark) {
+        await sendRoomSnapshotAndDrainBuffer(ws, roomId, watermark, 'CLIENT_SEQUENCE_AHEAD');
+      } else if (lastSequenceNumber === watermark) {
+        const buffered = (state.bufferingChatRooms.get(roomId) || [])
+          .filter((e) => Number(e.sequenceNumber || 0) > watermark)
+          .sort((a, b) => Number(a.sequenceNumber || 0) - Number(b.sequenceNumber || 0));
+        state.bufferingChatRooms.delete(roomId);
+        for (const ev of buffered) {
+          sendJson(ws, ev);
+        }
+        sendJson(
+          ws,
+          buildServerEvent({
+            type: WS_SERVER_EVENT_TYPES.SUBSCRIBED,
+            roomId,
+            sequenceNumber: buffered.at(-1)?.sequenceNumber ?? watermark,
+            payload: { mode: 'UP_TO_DATE', roomId, watermarkSequence: watermark },
+          })
+        );
+      } else {
+        const missedCount = await OutboxEvent.countDocuments({
+          roomId,
+          sequenceNumber: { $gt: lastSequenceNumber, $lte: watermark },
+        });
+        const firstMissed = await OutboxEvent.findOne({
+          roomId,
+          sequenceNumber: { $gt: lastSequenceNumber, $lte: watermark },
+        }).sort({ sequenceNumber: 1 });
+
+        const expectedCount = watermark - lastSequenceNumber;
+        if (
+          !firstMissed ||
+          firstMissed.sequenceNumber !== lastSequenceNumber + 1 ||
+          missedCount < expectedCount
+        ) {
+          await sendRoomSnapshotAndDrainBuffer(ws, roomId, watermark, 'HISTORY_UNAVAILABLE');
+        } else {
+          metrics.replaysStarted += 1;
+          sendJson(
+            ws,
+            buildServerEvent({
+              type: WS_SERVER_EVENT_TYPES.REPLAY_STARTED,
+              roomId,
+              sequenceNumber: lastSequenceNumber,
+              payload: {
+                roomId,
+                fromSequence: lastSequenceNumber + 1,
+                toSequence: watermark,
+                totalEvents: expectedCount,
+              },
+            })
+          );
+
+          let cursor = lastSequenceNumber;
+          let replayedCount = 0;
+
+          while (cursor < watermark) {
+            const batch = await OutboxEvent.find({
+              roomId,
+              sequenceNumber: { $gt: cursor, $lte: watermark },
+            })
+              .sort({ sequenceNumber: 1 })
+              .limit(replayBatchSize);
+
+            if (!batch.length) break;
+
+            for (const evt of batch) {
+              if (evt.sequenceNumber !== cursor + 1) {
+                throw new Error(
+                  `Sequence gap during replay for room ${roomId}: expected ${cursor + 1}, got ${evt.sequenceNumber}`
+                );
+              }
+              sendJson(
+                ws,
+                buildServerEvent({
+                  type: evt.eventType,
+                  eventId: evt.eventId,
+                  roomId,
+                  sequenceNumber: evt.sequenceNumber,
+                  timestamp: evt.createdAt,
+                  payload: evt.payload,
+                })
+              );
+              cursor = evt.sequenceNumber;
+              replayedCount += 1;
+            }
+          }
+
+          metrics.replaysCompleted += 1;
+          sendJson(
+            ws,
+            buildServerEvent({
+              type: WS_SERVER_EVENT_TYPES.REPLAY_COMPLETED,
+              roomId,
+              sequenceNumber: watermark,
+              payload: {
+                roomId,
+                replayedCount,
+                watermarkSequence: watermark,
+              },
+            })
+          );
+
+          const buffered = (state.bufferingChatRooms.get(roomId) || [])
+            .filter((e) => Number(e.sequenceNumber || 0) > watermark)
+            .sort((a, b) => Number(a.sequenceNumber || 0) - Number(b.sequenceNumber || 0));
+
+          state.bufferingChatRooms.delete(roomId);
+          for (const ev of buffered) {
+            sendJson(ws, ev);
+          }
+
+          sendJson(
+            ws,
+            buildServerEvent({
+              type: WS_SERVER_EVENT_TYPES.SUBSCRIBED,
+              roomId,
+              sequenceNumber: buffered.at(-1)?.sequenceNumber ?? watermark,
+              payload: {
+                mode: 'REPLAYED',
+                roomId,
+                replayedCount,
+                watermarkSequence: watermark,
+              },
+            })
+          );
+        }
+      }
+
+      broadcastToChatRoom(
+        buildServerEvent({
+          type: WS_SERVER_EVENT_TYPES.CHAT_USER_JOINED,
+          roomId,
+          payload: {
+            roomId,
+            onlineCount: getRoomOnlineCount(roomId),
+          },
+        })
+      );
+    } catch (err) {
+      metrics.replayFailures += 1;
+      state.bufferingChatRooms.delete(roomId);
+      sendError(
+        ws,
+        'JOIN_ROOM_FAILED',
+        err?.message || 'Unable to join chat room',
+        null,
+        roomId
+      );
+    }
+  }
+
+  function requireAuthenticatedSocket(ws, roomId = null) {
+    const state = clientStates.get(ws);
+    if (!state?.auth?.authenticated || !state?.auth?.userId) {
+      sendError(
+        ws,
+        'UNAUTHORIZED',
+        'Authentication required for this chat operation',
+        null,
+        roomId
+      );
+      return null;
+    }
+    return state;
+  }
+
+  async function resolveSocketUserSummary(state) {
+    if (state.userSummary) return state.userSummary;
+    const userDoc = await User.findById(state.auth.userId).select('username name');
+    state.userSummary = {
+      userId: String(state.auth.userId),
+      username: userDoc?.username || userDoc?.name || 'Fan',
+    };
+    return state.userSummary;
+  }
+
   wss.on('connection', (ws, _req, authContext) => {
     metrics.totalConnectionsAccepted += 1;
     clientStates.set(ws, {
+      clientId: crypto.randomUUID(),
       auth: authContext,
+      userSummary: null,
       subscribedMatches: new Set(),
       bufferingMatches: new Map(),
+      subscribedChatRooms: new Set(),
+      bufferingChatRooms: new Map(),
       sentEventIds: new Set(),
       isAlive: true,
     });
@@ -491,6 +905,166 @@ export function attachWebSocketServer(
 
       if (msg.type === 'SUBSCRIBE_MATCH') {
         await handleSubscribeMatch(ws, msg);
+        return;
+      }
+
+      if (msg.type === 'JOIN_ROOM') {
+        await handleJoinRoom(ws, msg);
+        return;
+      }
+
+      if (msg.type === 'LEAVE_ROOM') {
+        removeSocketFromChatRoom(ws, msg.roomId, { notifyLeave: true });
+        ws.send(
+          JSON.stringify(
+            buildServerEvent({
+              type: WS_SERVER_EVENT_TYPES.UNSUBSCRIBED,
+              roomId: msg.roomId,
+              payload: { roomId: msg.roomId, unsubscribed: true },
+            })
+          )
+        );
+        return;
+      }
+
+      if (msg.type === 'TYPING_START') {
+        const state = requireAuthenticatedSocket(ws, msg.roomId);
+        if (!state) return;
+        const userId = String(state.auth.userId);
+        const throttleKey = `${msg.roomId}:${userId}`;
+        const now = Date.now();
+        const lastSent = lastTypingBroadcastAt.get(throttleKey) || 0;
+        const summary = await resolveSocketUserSummary(state);
+
+        if (!typingByRoom.has(msg.roomId)) {
+          typingByRoom.set(msg.roomId, new Map());
+        }
+        const roomTyping = typingByRoom.get(msg.roomId);
+        const existing = roomTyping.get(userId);
+        if (existing?.timerId) clearTimeout(existing.timerId);
+
+        const timerId = setTimeout(() => {
+          clearUserTypingInRoom(msg.roomId, userId);
+        }, 4500);
+        if (typeof timerId.unref === 'function') timerId.unref();
+
+        roomTyping.set(userId, {
+          userId,
+          username: summary.username,
+          timerId,
+        });
+
+        if (now - lastSent >= CHAT_SPAM_CONFIG.TYPING_THROTTLE_MS) {
+          lastTypingBroadcastAt.set(throttleKey, now);
+          emitTypingUpdate(msg.roomId);
+        }
+        return;
+      }
+
+      if (msg.type === 'TYPING_STOP') {
+        const state = requireAuthenticatedSocket(ws, msg.roomId);
+        if (!state) return;
+        clearUserTypingInRoom(msg.roomId, state.auth.userId);
+        return;
+      }
+
+      if (msg.type === 'SEND_MESSAGE') {
+        const state = requireAuthenticatedSocket(ws, msg.roomId);
+        if (!state) return;
+        try {
+          clearUserTypingInRoom(msg.roomId, state.auth.userId);
+          await sendChatMessage({
+            roomId: msg.roomId,
+            userId: state.auth.userId,
+            userRole: state.auth.role,
+            content: msg.content,
+            parentMessage: msg.parentMessage || null,
+          });
+        } catch (err) {
+          sendError(
+            ws,
+            err?.statusCode === 429 ? 'RATE_LIMITED' : 'SEND_MESSAGE_FAILED',
+            err?.message || 'Message rejected',
+            null,
+            msg.roomId
+          );
+        }
+        return;
+      }
+
+      if (msg.type === 'EDIT_MESSAGE') {
+        const state = requireAuthenticatedSocket(ws, null);
+        if (!state) return;
+        try {
+          await editChatMessage({
+            messageId: msg.messageId,
+            userId: state.auth.userId,
+            userRole: state.auth.role,
+            content: msg.content,
+          });
+        } catch (err) {
+          sendError(ws, 'EDIT_MESSAGE_FAILED', err?.message || 'Unable to edit message');
+        }
+        return;
+      }
+
+      if (msg.type === 'DELETE_MESSAGE') {
+        const state = requireAuthenticatedSocket(ws, null);
+        if (!state) return;
+        try {
+          await deleteChatMessage({
+            messageId: msg.messageId,
+            userId: state.auth.userId,
+            userRole: state.auth.role,
+          });
+        } catch (err) {
+          sendError(ws, 'DELETE_MESSAGE_FAILED', err?.message || 'Unable to delete message');
+        }
+        return;
+      }
+
+      if (msg.type === 'ADD_REACTION') {
+        const state = requireAuthenticatedSocket(ws, null);
+        if (!state) return;
+        try {
+          await addMessageReaction({
+            messageId: msg.messageId,
+            userId: state.auth.userId,
+            reactionType: msg.reactionType,
+          });
+        } catch (err) {
+          sendError(ws, 'ADD_REACTION_FAILED', err?.message || 'Unable to add reaction');
+        }
+        return;
+      }
+
+      if (msg.type === 'REMOVE_REACTION') {
+        const state = requireAuthenticatedSocket(ws, null);
+        if (!state) return;
+        try {
+          await removeMessageReaction({
+            messageId: msg.messageId,
+            userId: state.auth.userId,
+            reactionType: msg.reactionType,
+          });
+        } catch (err) {
+          sendError(ws, 'REMOVE_REACTION_FAILED', err?.message || 'Unable to remove reaction');
+        }
+        return;
+      }
+
+      if (msg.type === 'SEND_POLL_VOTE') {
+        const state = requireAuthenticatedSocket(ws, null);
+        if (!state) return;
+        try {
+          await voteInChatPoll({
+            pollId: msg.pollId,
+            userId: state.auth.userId,
+            selectedOption: msg.selectedOption,
+          });
+        } catch (err) {
+          sendError(ws, 'POLL_VOTE_FAILED', err?.message || 'Unable to record poll vote');
+        }
       }
     });
 
@@ -594,7 +1168,7 @@ export function attachWebSocketServer(
   }
 
   const outboxPublisher = createOutboxPublisher({
-    publishEventFn: broadcastToMatchRoom,
+    publishEventFn: broadcastEvent,
     metrics,
     pollIntervalMs,
   });
@@ -603,34 +1177,50 @@ export function attachWebSocketServer(
     outboxPublisher.start();
   }
 
-  async function close() {
-    clearInterval(heartbeatTimer);
-    httpServer.off('upgrade', upgradeHandler);
-    await outboxPublisher.stop();
-
-    for (const ws of wss.clients) {
-      try {
-        ws.close(1001, 'Server shutting down');
-      } catch {
-        ws.terminate();
-      }
-    }
-
-    await new Promise((resolve) => {
-      wss.close(() => resolve());
-    });
-
-    rooms.clear();
-    clientStates.clear();
-    metrics.connectedClients = 0;
-  }
-
-  return {
+  const engineApi = {
     wss,
     metrics,
     rooms,
+    chatRooms,
+    getRoomOnlineCount,
     outboxPublisher,
     broadcastToMatchRoom,
-    close,
+    broadcastToChatRoom,
+    broadcastEvent,
+    close: async () => {
+      activeEngines.delete(engineApi);
+      clearInterval(heartbeatTimer);
+      httpServer.off('upgrade', upgradeHandler);
+      await outboxPublisher.stop();
+
+      for (const roomMap of typingByRoom.values()) {
+        for (const entry of roomMap.values()) {
+          if (entry?.timerId) clearTimeout(entry.timerId);
+        }
+      }
+      typingByRoom.clear();
+      lastTypingBroadcastAt.clear();
+
+      for (const ws of wss.clients) {
+        try {
+          ws.close(1001, 'Server shutting down');
+        } catch {
+          ws.terminate();
+        }
+      }
+
+      await new Promise((resolve) => {
+        wss.close(() => resolve());
+      });
+
+      rooms.clear();
+      chatRooms.clear();
+      clientStates.clear();
+      metrics.connectedClients = 0;
+    },
   };
+
+  activeEngines.add(engineApi);
+
+  return engineApi;
 }
