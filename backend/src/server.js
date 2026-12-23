@@ -44,8 +44,21 @@ export async function startServer({
   return { server, wsEngine, dbResult, port: activePort };
 }
 
-export async function shutdownServer(server, signal = 'SIGTERM') {
+export async function shutdownServer(serverOrHandle, signal = 'SIGTERM') {
   console.info(`[server] Received ${signal}. Shutting down gracefully...`);
+
+  const server =
+    serverOrHandle && 'server' in serverOrHandle
+      ? serverOrHandle.server
+      : serverOrHandle;
+  const wsEngine =
+    serverOrHandle && 'wsEngine' in serverOrHandle
+      ? serverOrHandle.wsEngine
+      : null;
+
+  if (wsEngine) {
+    await wsEngine.close();
+  }
 
   if (server && server.listening) {
     await new Promise((resolve) => {
@@ -61,11 +74,11 @@ const isDirectExecution =
   process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 
 if (isDirectExecution) {
-  let activeServer = null;
+  let activeHandle = null;
 
   startServer()
-    .then(({ server }) => {
-      activeServer = server;
+    .then((handle) => {
+      activeHandle = handle;
     })
     .catch(async (error) => {
       console.error('[server] Fatal startup error:', error.message);
@@ -74,7 +87,7 @@ if (isDirectExecution) {
     });
 
   const handleSignal = (signal) => {
-    shutdownServer(activeServer, signal)
+    shutdownServer(activeHandle, signal)
       .then(() => process.exit(0))
       .catch(() => process.exit(1));
   };
