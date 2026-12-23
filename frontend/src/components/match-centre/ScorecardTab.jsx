@@ -167,6 +167,25 @@ export function ScorecardTab({ details }) {
           </div>
         </Card>
       )}
+
+      {(details?.extrasBreakdown || (details?.fallOfWickets?.length || 0) > 0) && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {details?.extrasBreakdown && (
+            <Card className="p-5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                Extras Breakdown
+              </p>
+              <p className="mt-2 font-mono text-sm text-[#0F172A]">
+                WD {details.extrasBreakdown.wides ?? 0} • NB{' '}
+                {details.extrasBreakdown.noBalls ?? 0} • B{' '}
+                {details.extrasBreakdown.byes ?? 0} • LB{' '}
+                {details.extrasBreakdown.legByes ?? 0} • PEN{' '}
+                {details.extrasBreakdown.penalty ?? 0}
+              </p>
+            </Card>
+          )}
+        </div>
+      )}
     </div>
   );
 }
