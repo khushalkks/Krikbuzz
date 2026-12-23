@@ -605,4 +605,67 @@ describe('Phase 5 Real-Time WebSocket Engine, Outbox & Replay', () => {
     await waitForCondition(() => messages.filter((m) => m.type === 'ERROR').length >= 2);
   });
 
+  it('rejects unknown match subscriptions and supports subscribe, unsubscribe, room isolation, and multi-client fan-out', async () => {
+    const fakeMatchId = newObjectId();
+    const c1 = await connectWsClient(handle.port);
+    const c2 = await connectWsClient(handle.port);
+    const c3 = await connectWsClient(handle.port);
+    openClients.push(c1.ws, c2.ws, c3.ws);
+
+    // Unknown match -> ERROR
+    c1.ws.send(JSON.stringify({ type: 'SUBSCRIBE_MATCH', matchId: fakeMatchId }));
+    await waitForCondition(() => c1.messages.some((m) => m.type === 'ERROR'));
+
+    // Subscribe c1 & c2 to match1, c3 to match2
+    c1.ws.send(JSON.stringify({ type: 'SUBSCRIBE_MATCH', matchId: match1Id }));
+    c2.ws.send(JSON.stringify({ type: 'SUBSCRIBE_MATCH', matchId: match1Id }));
+    c3.ws.send(JSON.stringify({ type: 'SUBSCRIBE_MATCH', matchId: match2Id }));
+
+    await waitForCondition(
+      () =>
+        c1.messages.some((m) => m.type === 'MATCH_SNAPSHOT') &&
+        c2.messages.some((m) => m.type === 'MATCH_SNAPSHOT') &&
+        c3.messages.some((m) => m.type === 'MATCH_SNAPSHOT')
+    );
+
+    // Unauthenticated USER cannot score balls
+    const denied = await request(app)
+      .post(`/api/admin/matches/${match1Id}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ striker: kohliId, nonStriker: rohitId, bowler: cumminsId, batterRuns: 4 });
+    expect(denied.status).toBe(403);
+
+    // Admin records a ball -> both c1 and c2 receive BALL_RECORDED, c3 stays isolated!
+    const scored = await request(app)
+      .post(`/api/admin/matches/${match1Id}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ striker: kohliId, nonStriker: rohitId, bowler: cumminsId, batterRuns: 4 });
+    expect(scored.status).toBe(201);
+
+    await waitForCondition(
+      () =>
+        c1.messages.some((m) => m.type === 'BALL_RECORDED') &&
+        c2.messages.some((m) => m.type === 'BALL_RECORDED')
+    );
+    expect(c3.messages.some((m) => m.type === 'BALL_RECORDED')).toBe(false);
+
+    // Unsubscribe c2 -> subsequent ball reaches c1 only
+    c2.ws.send(JSON.stringify({ type: 'UNSUBSCRIBE_MATCH', matchId: match1Id }));
+    await waitForCondition(() => c2.messages.some((m) => m.type === 'UNSUBSCRIBED'));
+
+    await request(app)
+      .post(`/api/admin/matches/${match1Id}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ striker: kohliId, nonStriker: rohitId, bowler: cumminsId, batterRuns: 6 });
+
+    await waitForCondition(
+      () => c1.messages.filter((m) => m.type === 'BALL_RECORDED').length === 2
+    );
+    expect(c2.messages.filter((m) => m.type === 'BALL_RECORDED').length).toBe(1);
+
+    // Disconnected client cleanup
+    c2.ws.close();
+    await waitForCondition(() => handle.wsEngine.metrics.connectedClients === 2);
+  });
+
 });
