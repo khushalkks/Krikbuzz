@@ -16,7 +16,13 @@ const outboxEventSchema = new mongoose.Schema(
     matchId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Match',
-      required: [true, 'matchId is required'],
+      default: null,
+      index: true,
+    },
+    roomId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ChatRoom',
+      default: null,
       index: true,
     },
     sequenceNumber: {
@@ -76,8 +82,21 @@ const outboxEventSchema = new mongoose.Schema(
   }
 );
 
-outboxEventSchema.index({ matchId: 1, sequenceNumber: 1 }, { unique: true });
-outboxEventSchema.index({ status: 1, matchId: 1, sequenceNumber: 1 });
+outboxEventSchema.index(
+  { matchId: 1, sequenceNumber: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { matchId: { $type: 'objectId' } },
+  }
+);
+outboxEventSchema.index(
+  { roomId: 1, sequenceNumber: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { roomId: { $type: 'objectId' } },
+  }
+);
+outboxEventSchema.index({ status: 1, matchId: 1, roomId: 1, sequenceNumber: 1 });
 
 export const OutboxEvent =
   mongoose.models.OutboxEvent ||
