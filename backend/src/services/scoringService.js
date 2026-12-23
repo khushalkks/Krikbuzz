@@ -1,3 +1,4 @@
+import { WS_SERVER_EVENT_TYPES } from '../constants/appConstants.js';
 import { HTTP_STATUS } from '../constants/httpStatus.js';
 import { Ball } from '../models/Ball.js';
 import { Innings, formatOversFromLegalBalls, calculateRunRate } from '../models/Innings.js';
@@ -6,7 +7,9 @@ import { Player } from '../models/Player.js';
 import { ScoringAudit } from '../models/ScoringAudit.js';
 import { ApiError } from '../utils/ApiError.js';
 import { assertValidObjectId } from '../utils/objectId.js';
+import { enqueueOutboxEvent } from '../utils/outboxHelper.js';
 import { runInTransaction } from '../utils/transaction.js';
+import { notifyOutboxCommitted } from '../websocket/outboxPublisher.js';
 import {
   buildDefaultCommentary,
   calculateInningsScorecard,
@@ -120,7 +123,7 @@ export async function submitDelivery({
     (payload.idempotencyKey && String(payload.idempotencyKey).trim()) ||
     null;
 
-  return runInTransaction(async (session) => {
+  const result = await runInTransaction(async (session) => {
     const match = await Match.findById(matchId).session(session);
     if (!match) {
       throw new ApiError('Match not found', HTTP_STATUS.NOT_FOUND);
@@ -363,13 +366,54 @@ export async function submitDelivery({
       { session }
     );
 
+    const summaryPayload = buildInningsSummaryPayload(innings);
+    const createdBallPlain =
+      typeof createdBall.toObject === 'function'
+        ? createdBall.toObject()
+        : { ...createdBall };
+
+    const compactPlayer = (id) => {
+      const p = id
+        ? allPlayersById[String(id)] || requestPlayersById[String(id)]
+        : null;
+      return p
+        ? { _id: String(p._id), fullName: p.fullName, shortName: p.shortName }
+        : null;
+    };
+
+    const enrichedBall = {
+      ...createdBallPlain,
+      striker: compactPlayer(payload.striker) || createdBallPlain.striker,
+      nonStriker: compactPlayer(payload.nonStriker) || createdBallPlain.nonStriker,
+      bowler: compactPlayer(payload.bowler) || createdBallPlain.bowler,
+    };
+
+    await enqueueOutboxEvent({
+      matchId,
+      sequenceNumber,
+      eventType: WS_SERVER_EVENT_TYPES.BALL_RECORDED,
+      payload: {
+        inningsId: String(inningsId),
+        ball: enrichedBall,
+        summary: summaryPayload,
+        scorecard,
+      },
+      session,
+    });
+
     return {
       deduplicated: false,
       ball: createdBall,
-      summary: buildInningsSummaryPayload(innings),
+      summary: summaryPayload,
       scorecard,
     };
   });
+
+  if (!result.deduplicated) {
+    notifyOutboxCommitted();
+  }
+
+  return result;
 }
 
 export async function undoLastDelivery({ matchId, inningsId, reason, user }) {
