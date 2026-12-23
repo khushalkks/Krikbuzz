@@ -717,5 +717,53 @@ function applyScorecardPayloadToCentre(prevData, { summary, scorecard, ball, und
       }))
     : prevDetails.bowlingCard;
 
-  return { match: nextMatch, details: { ...prevDetails, battingCard: nextBattingCard, bowlingCard: nextBowlingCard, commentary: nextCommentary } };
+  let nextOverAnalytics = prevDetails.overAnalytics || [];
+  if (scorecard?.overProgression?.length) {
+    const isHomeBatting = nextMatch.homeTeam.isBatting;
+    const rowsByLabel = new Map(
+      nextOverAnalytics.map((r) => [r.over, { ...r }])
+    );
+    for (const ov of scorecard.overProgression) {
+      const label = ov.overLabel || `Ov ${ov.overNumber}`;
+      const existing = rowsByLabel.get(label) || {
+        over: label,
+        home: null,
+        away: null,
+        homeTotal: null,
+        awayTotal: null,
+      };
+      if (isHomeBatting) {
+        existing.home = ov.runs;
+        existing.homeTotal = ov.cumulativeRuns;
+      } else {
+        existing.away = ov.runs;
+        existing.awayTotal = ov.cumulativeRuns;
+      }
+      rowsByLabel.set(label, existing);
+    }
+    nextOverAnalytics = Array.from(rowsByLabel.values());
+  }
+
+  return {
+    match: nextMatch,
+    details: {
+      ...prevDetails,
+      inningsSummary: nextSummaryList,
+      extrasBreakdown:
+        scorecard?.extrasBreakdown ?? prevDetails.extrasBreakdown,
+      fallOfWickets: scorecard?.fallOfWickets ?? prevDetails.fallOfWickets,
+      battingCard: nextBattingCard,
+      bowlingCard: nextBowlingCard,
+      commentary: nextCommentary,
+      overAnalytics: nextOverAnalytics,
+      momentumSummary: scorecard
+        ? `${prevDetails.battingTeamName || 'Batting'} ${scorecard.totalRuns}/${scorecard.wickets} in ${scorecard.overs} overs (CRR ${scorecard.runRate}).`
+        : prevDetails.momentumSummary,
+    },
+  };
 }
+
+/**
+ * Applies an authoritative backend WebSocket event onto Match Centre state
+ * without duplicating cricket scoring calculations in the frontend.
+ */
