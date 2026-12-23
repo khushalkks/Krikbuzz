@@ -1,5 +1,5 @@
 import { Activity } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
@@ -13,23 +13,52 @@ import { ScorecardTab } from '../components/match-centre/ScorecardTab';
 import { ROUTES } from '../constants/routes';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useLiveSocket } from '../hooks/useLiveSocket';
-import { fetchMatchCentreData } from '../services/matchService';
+import {
+  applyLiveEventToMatchCentre,
+  fetchMatchCentreData,
+} from '../services/matchService';
 
 const MATCH_TABS = ['Overview', 'Scorecard', 'Commentary', 'Analytics'];
 
 export function MatchCentrePage() {
   const { matchId = 'ind-aus-t20-live' } = useParams();
   const [activeTab, setActiveTab] = useState('Overview');
+  const [liveState, setLiveState] = useState({ matchId: null, data: null });
 
-  const { status: socketStatus } = useLiveSocket({
-    channel: `match:${matchId}`,
-    autoConnect: true,
-  });
-
-  const { data, isLoading, error, refetch } = useAsyncData(
+  const { data: fetchedData, isLoading, error, refetch } = useAsyncData(
     ({ signal }) => fetchMatchCentreData(matchId, { signal }),
     [matchId]
   );
+
+  const fetchedDataRef = useRef(fetchedData);
+  useEffect(() => {
+    fetchedDataRef.current = fetchedData;
+  }, [fetchedData]);
+
+  const handleLiveEvent = useCallback(
+    (event) => {
+      setLiveState((prev) => {
+        const base =
+          prev.matchId === matchId && prev.data
+            ? prev.data
+            : fetchedDataRef.current;
+        const next = applyLiveEventToMatchCentre(base, event);
+        return next ? { matchId, data: next } : prev;
+      });
+    },
+    [matchId]
+  );
+
+  const { status: socketStatus } = useLiveSocket({
+    matchId,
+    autoConnect: true,
+    onEvent: handleLiveEvent,
+  });
+
+  const data =
+    liveState.matchId === matchId && liveState.data
+      ? liveState.data
+      : fetchedData;
 
   if (isLoading) {
     return <HeroSkeleton />;
