@@ -99,24 +99,24 @@ export function ScoreboardHeader({ match, socketStatus = 'standby' }) {
               <div className="mt-2.5 grid grid-cols-2 gap-3 text-xs">
                 <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/70 p-2.5">
                   <p className="font-bold text-[#0F172A]">
-                    {match.striker.name}*
+                    {match.striker?.name || 'Next batter'}*
                   </p>
                   <p className="font-mono font-bold tabular-nums text-[#16A34A]">
-                    {match.striker.runs} ({match.striker.balls})
+                    {match.striker?.runs ?? 0} ({match.striker?.balls ?? 0})
                   </p>
                   <p className="text-[11px] text-[#475569]">
-                    4s: {match.striker.fours} • 6s: {match.striker.sixes}
+                    4s: {match.striker?.fours ?? 0} • 6s: {match.striker?.sixes ?? 0}
                   </p>
                 </div>
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
                   <p className="font-bold text-[#0F172A]">
-                    {match.nonStriker.name}
+                    {match.nonStriker?.name || 'Next batter'}
                   </p>
                   <p className="font-mono font-bold tabular-nums text-[#0F172A]">
-                    {match.nonStriker.runs} ({match.nonStriker.balls})
+                    {match.nonStriker?.runs ?? 0} ({match.nonStriker?.balls ?? 0})
                   </p>
                   <p className="text-[11px] text-[#475569]">
-                    4s: {match.nonStriker.fours} • 6s: {match.nonStriker.sixes}
+                    4s: {match.nonStriker?.fours ?? 0} • 6s: {match.nonStriker?.sixes ?? 0}
                   </p>
                 </div>
               </div>
