@@ -37,6 +37,27 @@ export async function authenticateUser(req, _res, next) {
   }
 }
 
+export async function optionalAuthenticateUser(req, _res, next) {
+  try {
+    const authHeader = req.headers.authorization || '';
+    if (!authHeader.startsWith('Bearer ')) {
+      return next();
+    }
+    const token = authHeader.slice(7).trim();
+    if (!token) {
+      return next();
+    }
+    const decoded = verifyAuthToken(token);
+    const user = await User.findById(decoded.sub);
+    if (user) {
+      req.user = toSafeUser(user);
+    }
+  } catch {
+    // Public fallback on optional auth
+  }
+  return next();
+}
+
 export function authorizeRoles(...allowedRoles) {
   return (req, _res, next) => {
     if (!req.user) {
