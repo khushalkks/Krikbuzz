@@ -62,6 +62,7 @@ export const createMatchSchema = z
     tossWinner: objectIdString.nullable().optional().default(null),
     tossDecision: z.enum(TOSS_DECISIONS).nullable().optional().default(null),
     winner: objectIdString.nullable().optional().default(null),
+    tournament: objectIdString.nullable().optional().default(null),
     resultDescription: z.string().trim().max(240).optional().default(''),
     currentInnings: z.coerce.number().int().min(0).max(4).optional().default(0),
     isDemo: z.boolean().optional().default(false),
@@ -84,6 +85,7 @@ export const updateMatchSchema = z
     tossWinner: objectIdString.nullable().optional(),
     tossDecision: z.enum(TOSS_DECISIONS).nullable().optional(),
     winner: objectIdString.nullable().optional(),
+    tournament: objectIdString.nullable().optional(),
     resultDescription: z.string().trim().max(240).optional(),
     currentInnings: z.coerce.number().int().min(0).max(4).optional(),
   })
