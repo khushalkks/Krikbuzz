@@ -11,6 +11,11 @@ import { assertValidObjectId } from '../utils/objectId.js';
 import { enqueueOutboxEvent } from '../utils/outboxHelper.js';
 import { runInTransaction } from '../utils/transaction.js';
 import { notifyOutboxCommitted } from '../websocket/outboxPublisher.js';
+import {
+  ensurePredictionRoundInTransaction,
+  isPredictionStoreAvailable,
+} from './predictionService.js';
+import { cancelIncompleteRounds } from './predictionSettlementService.js';
 
 function formatInnings(doc) {
   const obj = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
@@ -111,6 +116,14 @@ export async function createInnings(matchId, payload) {
         },
         session,
       });
+      if (isPredictionStoreAvailable()) {
+        await ensurePredictionRoundInTransaction({
+          match,
+          innings: doc,
+          targetOverNumber: Math.floor((doc.legalBalls || 0) / 6) + 1,
+          session,
+        });
+      }
       emittedLifecycleEvent = true;
     } else if (match.isModified?.('currentInnings') || match.currentInnings === payload.inningsNumber) {
       await match.save(createOpts);
@@ -197,6 +210,29 @@ export async function updateInnings(inningsId, payload) {
           },
           session,
         });
+        if (isPredictionStoreAvailable()) {
+          if (
+            statusTransitioned &&
+            ['COMPLETED', 'DECLARED'].includes(payload.inningsStatus)
+          ) {
+            await cancelIncompleteRounds({
+              matchId: innings.match,
+              inningsId: innings._id,
+              reason: `Innings ${innings.inningsNumber} ended (${payload.inningsStatus})`,
+              session,
+            });
+          } else if (
+            statusTransitioned &&
+            payload.inningsStatus === 'IN_PROGRESS'
+          ) {
+            await ensurePredictionRoundInTransaction({
+              match: updatedMatch,
+              innings,
+              targetOverNumber: Math.floor((innings.legalBalls || 0) / 6) + 1,
+              session,
+            });
+          }
+        }
         emittedLifecycleEvent = true;
       }
     } else if (payload.inningsStatus === 'IN_PROGRESS') {
