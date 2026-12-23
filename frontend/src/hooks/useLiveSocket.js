@@ -397,5 +397,83 @@ export function useLiveSocket({
     }
   }, [subscribeMatch, targetMatchIds, unsubscribeMatch]);
 
-  return { status, setStatus };
+  const connect = useCallback(() => {
+    if (!effectiveUrl) {
+      setStatus(WS_CONNECTION_STATES.STANDBY);
+      return;
+    }
+    clearTimers();
+    reconnectAttemptRef.current = 0;
+    setError(null);
+    openSocket(false);
+  }, [clearTimers, effectiveUrl, openSocket]);
+
+  const disconnect = useCallback(() => {
+    intentionalCloseRef.current = true;
+    clearTimers();
+    if (socketRef.current) {
+      socketRef.current.close(1000, 'Client disconnected');
+      socketRef.current = null;
+    }
+    activeSubscriptionsRef.current.clear();
+    setStatus(
+      effectiveUrl
+        ? WS_CONNECTION_STATES.DISCONNECTED
+        : WS_CONNECTION_STATES.STANDBY
+    );
+  }, [clearTimers, effectiveUrl]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    const activeSubs = activeSubscriptionsRef.current;
+    const replayingMatches = replayingMatchesRef.current;
+
+    if (!autoConnect || !effectiveUrl) {
+      return () => {
+        isMountedRef.current = false;
+      };
+    }
+
+    intentionalCloseRef.current = false;
+    const startupTimer = setTimeout(() => {
+      if (isMountedRef.current) {
+        openSocketRef.current?.(false);
+      }
+    }, 0);
+
+    return () => {
+      isMountedRef.current = false;
+      intentionalCloseRef.current = true;
+      clearTimeout(startupTimer);
+      clearTimers();
+      if (socketRef.current) {
+        socketRef.current.close(1000, 'Component unmounted');
+        socketRef.current = null;
+      }
+      activeSubs.clear();
+      replayingMatches.clear();
+    };
+  }, [autoConnect, clearTimers, effectiveUrl]);
+
+  const connectionLabel =
+    status === WS_CONNECTION_STATES.CONNECTED
+      ? 'Live'
+      : status === WS_CONNECTION_STATES.CONNECTING ||
+          status === WS_CONNECTION_STATES.RECONNECTING
+        ? 'Reconnecting'
+        : 'Offline';
+
+  return {
+    status,
+    connectionLabel,
+    isConnected: status === WS_CONNECTION_STATES.CONNECTED,
+    lastMessage,
+    lastSequenceByMatch,
+    error,
+    connect,
+    disconnect,
+    sendMessage: sendRaw,
+    subscribeMatch,
+    unsubscribeMatch,
+  };
 }
