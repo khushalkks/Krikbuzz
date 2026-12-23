@@ -66,3 +66,24 @@ Supported event types:
 
 ---
 
+## 5. Subscription, Replay & Race Prevention
+
+Client subscription message:
+
+```json
+{
+  "type": "SUBSCRIBE_MATCH",
+  "matchId": "665000000000000000000010",
+  "lastSequenceNumber": 100
+}
+```
+
+Server execution sequence:
+1. Verify `Match` exists (`ERROR` `MATCH_NOT_FOUND` otherwise).
+2. Add socket to the match room AND enable per-match live buffering BEFORE querying DB state.
+3. Capture latest committed `watermark` sequence (`max(Match.nextSequenceNumber, latest OutboxEvent.sequenceNumber)`).
+4. If `lastSequenceNumber` is omitted or replay history is missing/non-contiguous, emit `MATCH_SNAPSHOT` (`sequenceNumber: watermark`).
+5. Otherwise emit `REPLAY_STARTED`, stream contiguous `OutboxEvent` batches `(lastSequenceNumber < seq <= watermark)`, emit `REPLAY_COMPLETED`, drain buffered live events strictly with `seq > watermark`, deduplicate by `eventId`, and emit `SUBSCRIBED`.
+
+---
+
