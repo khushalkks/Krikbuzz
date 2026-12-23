@@ -13,7 +13,8 @@ export function isOutboxPersistenceAvailable() {
  * Events remain PENDING until the caller invokes notifyOutboxCommitted() AFTER commit.
  */
 export async function enqueueOutboxEvent({
-  matchId,
+  matchId = null,
+  roomId = null,
   sequenceNumber,
   eventType,
   payload = {},
@@ -23,14 +24,17 @@ export async function enqueueOutboxEvent({
     return null;
   }
 
-  const eventId = `match:${String(matchId)}:seq:${sequenceNumber}`;
+  const eventId = roomId
+    ? `room:${String(roomId)}:seq:${sequenceNumber}`
+    : `match:${String(matchId)}:seq:${sequenceNumber}`;
   const createOpts = session ? { session } : {};
 
   const [created] = await OutboxEvent.create(
     [
       {
         eventId,
-        matchId,
+        matchId: matchId || null,
+        roomId: roomId || null,
         sequenceNumber,
         eventType,
         payload,
