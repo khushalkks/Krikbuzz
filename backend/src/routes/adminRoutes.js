@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { USER_ROLES } from '../constants/appConstants.js';
+import chatAdminRoutes from './chatAdminRoutes.js';
 import {
   createAdminInnings,
   updateAdminInnings,
@@ -19,6 +20,18 @@ import {
   deleteAdminTeam,
   updateAdminTeam,
 } from '../controllers/teamController.js';
+import {
+  patchAdminAchievementHandler,
+  patchAdminTournamentHandler,
+  postAdminAchievementHandler,
+  postAdminTournamentHandler,
+} from '../controllers/leaderboardController.js';
+import {
+  postAdminCancelRoundHandler,
+  postAdminCreateRoundHandler,
+  postAdminLockRoundHandler,
+  postAdminSettleRoundHandler,
+} from '../controllers/predictionController.js';
 import {
   postInningsBall,
   postUndoLastBall,
@@ -42,6 +55,16 @@ import {
   submitBallSchema,
   undoBallSchema,
 } from '../validators/scoringValidators.js';
+import {
+  cancelPredictionRoundSchema,
+  createPredictionRoundSchema,
+} from '../validators/predictionValidators.js';
+import {
+  createAchievementSchema,
+  createTournamentSchema,
+  updateAchievementSchema,
+  updateTournamentSchema,
+} from '../validators/leaderboardValidators.js';
 
 const router = Router();
 
@@ -61,6 +84,9 @@ router.post(
   validateRequest(undoBallSchema),
   postUndoLastBall
 );
+
+// Fan Zone moderation routes allow ADMIN or MODERATOR
+router.use('/chat', chatAdminRoutes);
 
 // All remaining administrative routes strictly enforce ADMIN role
 router.use(authorizeRoles(USER_ROLES.ADMIN));
@@ -106,6 +132,42 @@ router.patch(
   '/innings/:inningsId',
   validateRequest(updateInningsSchema),
   updateAdminInnings
+);
+
+// Predictions (ADMIN only)
+router.post(
+  '/predictions/rounds',
+  validateRequest(createPredictionRoundSchema),
+  postAdminCreateRoundHandler
+);
+router.post('/predictions/rounds/:roundId/lock', postAdminLockRoundHandler);
+router.post('/predictions/rounds/:roundId/settle', postAdminSettleRoundHandler);
+router.post(
+  '/predictions/rounds/:roundId/cancel',
+  validateRequest(cancelPredictionRoundSchema),
+  postAdminCancelRoundHandler
+);
+
+// Tournaments & Achievements (ADMIN only)
+router.post(
+  '/tournaments',
+  validateRequest(createTournamentSchema),
+  postAdminTournamentHandler
+);
+router.patch(
+  '/tournaments/:tournamentId',
+  validateRequest(updateTournamentSchema),
+  patchAdminTournamentHandler
+);
+router.post(
+  '/achievements',
+  validateRequest(createAchievementSchema),
+  postAdminAchievementHandler
+);
+router.patch(
+  '/achievements/:achievementId',
+  validateRequest(updateAchievementSchema),
+  patchAdminAchievementHandler
 );
 
 export default router;
