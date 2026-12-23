@@ -96,3 +96,97 @@ function applyScorecardToInnings(innings, scorecard, fallbackBowlerId = null) {
   innings.lastSequenceNumber = scorecard.lastSequenceNumber;
 }
 
+export async function submitDelivery({
+  matchId,
+  inningsId,
+  payload,
+  user,
+  idempotencyKey,
+}) {
+  assertValidObjectId(matchId, 'matchId');
+  assertValidObjectId(inningsId, 'inningsId');
+  assertValidObjectId(payload.striker, 'striker');
+  assertValidObjectId(payload.nonStriker, 'nonStriker');
+  assertValidObjectId(payload.bowler, 'bowler');
+  if (payload.dismissedPlayer) {
+    assertValidObjectId(payload.dismissedPlayer, 'dismissedPlayer');
+  }
+  if (payload.fielder) {
+    assertValidObjectId(payload.fielder, 'fielder');
+  }
+
+  const effectiveIdempotencyKey =
+    (idempotencyKey && String(idempotencyKey).trim()) ||
+    (payload.idempotencyKey && String(payload.idempotencyKey).trim()) ||
+    null;
+
+  return runInTransaction(async (session) => {
+    const match = await Match.findById(matchId).session(session);
+    if (!match) {
+      throw new ApiError('Match not found', HTTP_STATUS.NOT_FOUND);
+    }
+    if (match.status !== 'LIVE') {
+      throw new ApiError(
+        'Deliveries can only be scored when match status is LIVE',
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
+
+    const innings = await Innings.findById(inningsId).session(session);
+    if (!innings) {
+      throw new ApiError('Innings not found', HTTP_STATUS.NOT_FOUND);
+    }
+    if (String(innings.match) !== String(matchId)) {
+      throw new ApiError(
+        'Innings does not belong to the specified match',
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
+    if (innings.inningsStatus !== 'IN_PROGRESS') {
+      throw new ApiError(
+        'Deliveries can only be scored when inningsStatus is IN_PROGRESS',
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
+
+    if (effectiveIdempotencyKey) {
+      const existingBall = await Ball.findOne({
+        match: matchId,
+        idempotencyKey: effectiveIdempotencyKey,
+      }).session(session);
+
+      if (existingBall) {
+        const activeBalls = await Ball.find({
+          innings: inningsId,
+          isUndone: { $ne: true },
+        })
+          .sort({ sequenceNumber: 1 })
+          .session(session);
+
+        const playersById = await loadPlayersMap(
+          collectPlayerIdsFromBalls(activeBalls, [
+            innings.currentStriker,
+            innings.currentNonStriker,
+            innings.currentBowler,
+          ]),
+          session
+        );
+
+        const scorecard = calculateInningsScorecard({
+          innings,
+          balls: activeBalls,
+          playersById,
+        });
+
+        return {
+          deduplicated: true,
+          ball: existingBall,
+          summary: buildInningsSummaryPayload(innings),
+          scorecard,
+        };
+      }
+    }
+
+    return null;
+  });
+}
