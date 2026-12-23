@@ -137,6 +137,9 @@ export async function updateInnings(inningsId, payload) {
     throw new ApiError('Innings not found', HTTP_STATUS.NOT_FOUND);
   }
 
+  const previousStatus = innings.inningsStatus;
+  let emittedLifecycleEvent = false;
+
   await runInTransaction(async (session) => {
     const saveOpts = session ? { session } : {};
 
@@ -154,7 +157,49 @@ export async function updateInnings(inningsId, payload) {
 
     await innings.save(saveOpts);
 
-    if (payload.inningsStatus === 'IN_PROGRESS') {
+    const statusTransitioned =
+      Boolean(payload.inningsStatus) && payload.inningsStatus !== previousStatus;
+
+    let outboxType = null;
+    if (statusTransitioned && payload.inningsStatus === 'IN_PROGRESS') {
+      outboxType = WS_SERVER_EVENT_TYPES.INNINGS_STARTED;
+    } else if (
+      statusTransitioned &&
+      ['COMPLETED', 'DECLARED'].includes(payload.inningsStatus)
+    ) {
+      outboxType = WS_SERVER_EVENT_TYPES.INNINGS_COMPLETED;
+    } else if (
+      ['totalRuns', 'wickets', 'legalBalls', 'extras'].some(
+        (k) => payload[k] !== undefined
+      )
+    ) {
+      outboxType = WS_SERVER_EVENT_TYPES.SCORE_UPDATED;
+    }
+
+    if (outboxType) {
+      const updatedMatch = await Match.findOneAndUpdate(
+        { _id: innings.match },
+        {
+          $inc: { nextSequenceNumber: 1 },
+          ...(payload.inningsStatus === 'IN_PROGRESS'
+            ? { $set: { currentInnings: innings.inningsNumber } }
+            : {}),
+        },
+        { new: true, ...(session ? { session } : {}) }
+      );
+      if (updatedMatch) {
+        await enqueueOutboxEvent({
+          matchId: innings.match,
+          sequenceNumber: updatedMatch.nextSequenceNumber,
+          eventType: outboxType,
+          payload: {
+            innings: formatInnings(innings),
+          },
+          session,
+        });
+        emittedLifecycleEvent = true;
+      }
+    } else if (payload.inningsStatus === 'IN_PROGRESS') {
       await Match.updateOne(
         { _id: innings.match },
         { $set: { currentInnings: innings.inningsNumber } },
@@ -162,6 +207,10 @@ export async function updateInnings(inningsId, payload) {
       );
     }
   });
+
+  if (emittedLifecycleEvent) {
+    notifyOutboxCommitted();
+  }
 
   const updated = await Innings.findById(innings._id)
     .populate('battingTeam', 'name shortName country logo primaryColor')
