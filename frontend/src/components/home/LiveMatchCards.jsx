@@ -51,7 +51,10 @@ export function LiveMatchCards({
               id="live-matches-heading"
               className="font-display text-xl font-bold text-[#0F172A]"
             >
-              Live <span className="editorial-italic text-2xl text-[#E11D48]">Scoreboards</span>
+              Live{' '}
+              <span className="editorial-italic text-2xl text-[#E11D48]">
+                Scoreboards
+              </span>
             </h2>
             <p className="text-xs text-[#475569]">
               Real-time fixtures streaming from international & league stadiums
@@ -132,6 +135,7 @@ export function LiveMatchCards({
                         {match.series}
                       </span>
                       <div className="flex shrink-0 items-center gap-1.5">
+                        {match.isDemo && <Badge variant="warning">Demo</Badge>}
                         <Badge variant="ocean">{match.format}</Badge>
                         <Badge variant="live" pulse>
                           LIVE
@@ -190,15 +194,22 @@ export function LiveMatchCards({
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1">
-                        {match.recentBalls.map((ball, idx) => (
-                          <BallChip
-                            key={`${match.id}-${idx}`}
-                            value={ball}
-                            size="sm"
-                          />
-                        ))}
-                      </div>
+                      {Array.isArray(match.recentBalls) &&
+                      match.recentBalls.length > 0 ? (
+                        <div className="flex items-center gap-1">
+                          {match.recentBalls.map((ball, idx) => (
+                            <BallChip
+                              key={`${match.id}-${idx}`}
+                              value={ball}
+                              size="sm"
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-[#64748B]">
+                          {match.venue}
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-[#0284C7] group-hover:translate-x-0.5 transition-transform">
                         Open Centre
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
