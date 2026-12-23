@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { ZodError } from 'zod';
 import { env } from '../config/env.js';
 import { HTTP_STATUS } from '../constants/httpStatus.js';
@@ -21,6 +22,33 @@ export function errorHandler(err, _req, res, _next) {
         path: issue.path.join('.'),
         message: issue.message,
       })),
+    });
+  }
+
+  if (err instanceof mongoose.Error.CastError) {
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
+      success: false,
+      message: `Invalid ${err.path || 'identifier'} format`,
+    });
+  }
+
+  if (err instanceof mongoose.Error.ValidationError) {
+    const errors = Object.values(err.errors).map((e) => ({
+      path: e.path,
+      message: e.message,
+    }));
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
+      success: false,
+      message: 'Database validation failed',
+      errors,
+    });
+  }
+
+  if (err?.code === 11000) {
+    const duplicateField = Object.keys(err.keyPattern || {})[0] || 'resource';
+    return res.status(HTTP_STATUS.CONFLICT).json({
+      success: false,
+      message: `Duplicate ${duplicateField} already exists`,
     });
   }
 
