@@ -606,3 +606,40 @@ export async function listInningsBalls({ matchId, inningsId, query }) {
   };
 }
 
+export async function getInningsScorecard({ matchId, inningsId }) {
+  const { match, innings } = await verifyMatchAndInnings(matchId, inningsId);
+
+  const activeBalls = await Ball.find({
+    match: matchId,
+    innings: inningsId,
+    isUndone: { $ne: true },
+  }).sort({ sequenceNumber: 1 });
+
+  const playersById = await loadPlayersMap(
+    collectPlayerIdsFromBalls(activeBalls, [
+      innings.currentStriker?._id || innings.currentStriker,
+      innings.currentNonStriker?._id || innings.currentNonStriker,
+      innings.currentBowler?._id || innings.currentBowler,
+    ])
+  );
+
+  const scorecard = calculateInningsScorecard({
+    innings,
+    balls: activeBalls,
+    playersById,
+  });
+
+  return {
+    match,
+    innings: buildInningsSummaryPayload(innings),
+    scorecard,
+  };
+}
+
+export async function getInningsSummary({ matchId, inningsId }) {
+  const { match, innings } = await verifyMatchAndInnings(matchId, inningsId);
+  return {
+    match,
+    summary: buildInningsSummaryPayload(innings),
+  };
+}
