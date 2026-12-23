@@ -1,32 +1,68 @@
 import { ClipboardList } from 'lucide-react';
+import { Badge } from '../common/Badge';
 import { Card } from '../common/Card';
 import { EmptyState } from '../common/EmptyState';
 
 export function ScorecardTab({ details }) {
+  const inningsSummary = details?.inningsSummary || [];
   const battingCard = details?.battingCard || [];
   const bowlingCard = details?.bowlingCard || [];
 
-  if (battingCard.length === 0 && bowlingCard.length === 0) {
+  if (
+    inningsSummary.length === 0 &&
+    battingCard.length === 0 &&
+    bowlingCard.length === 0
+  ) {
     return (
       <EmptyState
         icon={ClipboardList}
         title="Scorecard not available yet"
-        description="Batting and bowling tables will populate once play begins."
+        description="Innings summaries and batting/bowling tables will populate once play begins."
       />
     );
   }
 
   return (
     <div className="space-y-6">
-      <Card className="overflow-hidden">
-        <div className="border-b border-slate-200 bg-slate-50 px-5 py-3.5">
-          <h2 className="font-display text-base font-bold text-[#0F172A]">
-            {details.battingTeamName} Batting Card
-          </h2>
+      {inningsSummary.length > 0 && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {inningsSummary.map((inn) => (
+            <Card key={inn.id} tint="sky" className="p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#0284C7]">
+                  Innings {inn.inningsNumber} • {inn.battingTeamName}
+                </span>
+                <Badge
+                  variant={
+                    inn.inningsStatus === 'IN_PROGRESS' ? 'primary' : 'neutral'
+                  }
+                >
+                  {inn.inningsStatus}
+                </Badge>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <p className="font-display text-3xl font-extrabold tabular-nums text-[#0F172A]">
+                  {inn.totalRuns}/{inn.wickets}
+                </p>
+                <p className="font-mono text-sm font-semibold tabular-nums text-[#475569]">
+                  {inn.overs} ov • RR {inn.runRate}
+                </p>
+              </div>
+              <p className="text-xs text-[#64748B]">
+                vs {inn.bowlingTeamName} • Extras: {inn.extras}
+              </p>
+            </Card>
+          ))}
         </div>
-        {battingCard.length === 0 ? (
-          <p className="p-5 text-sm text-[#475569]">No batting entries yet.</p>
-        ) : (
+      )}
+
+      {battingCard.length > 0 && (
+        <Card className="overflow-hidden">
+          <div className="border-b border-slate-200 bg-slate-50 px-5 py-3.5">
+            <h2 className="font-display text-base font-bold text-[#0F172A]">
+              {details.battingTeamName} Batting Card
+            </h2>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-white text-xs uppercase text-[#64748B]">
@@ -75,18 +111,16 @@ export function ScorecardTab({ details }) {
               </tbody>
             </table>
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
 
-      <Card className="overflow-hidden">
-        <div className="border-b border-slate-200 bg-slate-50 px-5 py-3.5">
-          <h2 className="font-display text-base font-bold text-[#0F172A]">
-            {details.bowlingTeamName} Bowling Card
-          </h2>
-        </div>
-        {bowlingCard.length === 0 ? (
-          <p className="p-5 text-sm text-[#475569]">No bowling entries yet.</p>
-        ) : (
+      {bowlingCard.length > 0 && (
+        <Card className="overflow-hidden">
+          <div className="border-b border-slate-200 bg-slate-50 px-5 py-3.5">
+            <h2 className="font-display text-base font-bold text-[#0F172A]">
+              {details.bowlingTeamName} Bowling Card
+            </h2>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-white text-xs uppercase text-[#64748B]">
@@ -131,8 +165,8 @@ export function ScorecardTab({ details }) {
               </tbody>
             </table>
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
     </div>
   );
 }

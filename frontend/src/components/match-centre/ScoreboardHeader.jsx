@@ -10,6 +10,7 @@ import { TeamFlag } from '../common/TeamFlag';
 
 export function ScoreboardHeader({ match, socketStatus = 'standby' }) {
   const { homeTeam, awayTeam } = match;
+  const hasCreaseTelemetry = Boolean(match.striker && match.bowler);
 
   return (
     <motion.section
@@ -21,10 +22,11 @@ export function ScoreboardHeader({ match, socketStatus = 'standby' }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="live" pulse>
-            Match Centre Live
+          <Badge variant={match.status === 'LIVE' ? 'live' : 'ocean'} pulse={match.status === 'LIVE'}>
+            {match.status === 'LIVE' ? 'Match Centre Live' : match.status}
           </Badge>
           <Badge variant="ocean">{match.format}</Badge>
+          {match.isDemo && <Badge variant="warning">Demo Fixture</Badge>}
           <Badge variant={socketStatus === 'connected' ? 'primary' : 'neutral'}>
             <Wifi className="h-3 w-3" aria-hidden="true" />
             {socketStatus === 'connected' ? 'Stream Connected' : 'Telemetry Sync'}
@@ -71,7 +73,7 @@ export function ScoreboardHeader({ match, socketStatus = 'standby' }) {
                     ? `CRR ${match.runRate}${match.requiredRunRate ? ` • RRR ${match.requiredRunRate}` : ''}`
                     : match.target
                       ? `Target ${match.target}`
-                      : '1st Innings'}
+                      : 'Match Innings'}
                 </p>
               </div>
             </div>
@@ -87,68 +89,89 @@ export function ScoreboardHeader({ match, socketStatus = 'standby' }) {
         ))}
       </div>
 
-      {/* Batsmen, Bowler & Last 6 Balls */}
       <div className="mt-4 grid gap-3 lg:grid-cols-12">
-        <Card className="p-4 lg:col-span-5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-            Current Batters
-          </p>
-          <div className="mt-2.5 grid grid-cols-2 gap-3 text-xs">
-            <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/70 p-2.5">
-              <p className="font-bold text-[#0F172A]">
-                {match.striker.name}*
+        {hasCreaseTelemetry ? (
+          <>
+            <Card className="p-4 lg:col-span-5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                Current Batters
               </p>
-              <p className="font-mono font-bold tabular-nums text-[#16A34A]">
-                {match.striker.runs} ({match.striker.balls})
-              </p>
-              <p className="text-[11px] text-[#475569]">
-                4s: {match.striker.fours} • 6s: {match.striker.sixes}
-              </p>
-            </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
-              <p className="font-bold text-[#0F172A]">
-                {match.nonStriker.name}
-              </p>
-              <p className="font-mono font-bold tabular-nums text-[#0F172A]">
-                {match.nonStriker.runs} ({match.nonStriker.balls})
-              </p>
-              <p className="text-[11px] text-[#475569]">
-                4s: {match.nonStriker.fours} • 6s: {match.nonStriker.sixes}
-              </p>
-            </div>
-          </div>
-        </Card>
+              <div className="mt-2.5 grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/70 p-2.5">
+                  <p className="font-bold text-[#0F172A]">
+                    {match.striker.name}*
+                  </p>
+                  <p className="font-mono font-bold tabular-nums text-[#16A34A]">
+                    {match.striker.runs} ({match.striker.balls})
+                  </p>
+                  <p className="text-[11px] text-[#475569]">
+                    4s: {match.striker.fours} • 6s: {match.striker.sixes}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
+                  <p className="font-bold text-[#0F172A]">
+                    {match.nonStriker.name}
+                  </p>
+                  <p className="font-mono font-bold tabular-nums text-[#0F172A]">
+                    {match.nonStriker.runs} ({match.nonStriker.balls})
+                  </p>
+                  <p className="text-[11px] text-[#475569]">
+                    4s: {match.nonStriker.fours} • 6s: {match.nonStriker.sixes}
+                  </p>
+                </div>
+              </div>
+            </Card>
 
-        <Card className="p-4 lg:col-span-3">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-            Current Bowler
-          </p>
-          <div className="mt-2.5 rounded-xl bg-sky-50/70 border border-sky-200/70 p-2.5 text-xs">
-            <p className="font-bold text-[#0F172A]">{match.bowler.name}</p>
-            <p className="mt-0.5 font-mono font-bold tabular-nums text-[#0284C7]">
-              {match.bowler.overs}-{match.bowler.maidens}-{match.bowler.runs}-
-              {match.bowler.wickets}
+            <Card className="p-4 lg:col-span-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                Current Bowler
+              </p>
+              <div className="mt-2.5 rounded-xl bg-sky-50/70 border border-sky-200/70 p-2.5 text-xs">
+                <p className="font-bold text-[#0F172A]">{match.bowler.name}</p>
+                <p className="mt-0.5 font-mono font-bold tabular-nums text-[#0284C7]">
+                  {match.bowler.overs}-{match.bowler.maidens}-
+                  {match.bowler.runs}-{match.bowler.wickets}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#475569]">
+                  Economy: {match.bowler.economy}
+                </p>
+              </div>
+            </Card>
+          </>
+        ) : (
+          <Card className="p-4 lg:col-span-8 flex flex-col justify-center">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+              Match Status & Toss
             </p>
-            <p className="mt-0.5 text-[11px] text-[#475569]">
-              Economy: {match.bowler.economy}
+            <p className="mt-1 text-sm font-bold text-[#0F172A]">
+              {match.equation || match.statusNote}
             </p>
-          </div>
-        </Card>
+            <p className="mt-1 text-xs text-[#475569]">{match.toss}</p>
+          </Card>
+        )}
 
         <Card className="flex flex-col justify-between p-4 lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-              Last 6 Balls
+              {Array.isArray(match.recentBalls) && match.recentBalls.length > 0
+                ? 'Last 6 Balls'
+                : 'Match Actions'}
             </p>
             <span className="truncate font-mono text-xs font-semibold text-[#16A34A]">
               {match.equation || match.statusNote}
             </span>
           </div>
-          <div className="my-2 flex items-center gap-2">
-            {match.recentBalls.map((b, idx) => (
-              <BallChip key={`${b}-${idx}`} value={b} />
-            ))}
-          </div>
+          {Array.isArray(match.recentBalls) && match.recentBalls.length > 0 ? (
+            <div className="my-2 flex items-center gap-2">
+              {match.recentBalls.map((b, idx) => (
+                <BallChip key={`${b}-${idx}`} value={b} />
+              ))}
+            </div>
+          ) : (
+            <p className="my-2 text-xs text-[#475569]">
+              Ball-by-ball timeline will appear here in Phase 4.
+            </p>
+          )}
           <Button to={ROUTES.PREDICTIONS} variant="secondary" size="sm">
             <Target className="h-3.5 w-3.5" aria-hidden="true" />
             Predict Next Over

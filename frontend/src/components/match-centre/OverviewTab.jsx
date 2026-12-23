@@ -10,7 +10,7 @@ export function OverviewTab({ match, details }) {
           Partnership & Momentum
         </div>
         <p className="font-display text-xl font-bold text-[#0F172A]">
-          {match.partnership}
+          {match.partnership || `${match.homeTeam.code} vs ${match.awayTeam.code}`}
         </p>
         <p className="text-sm text-[#475569]">{details.momentumSummary}</p>
       </Card>
@@ -18,7 +18,7 @@ export function OverviewTab({ match, details }) {
       <Card tint="sky" className="p-5 space-y-2">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0284C7]">
           <CloudSun className="h-4 w-4" aria-hidden="true" />
-          Pitch & Weather
+          Pitch & Venue
         </div>
         <p className="text-sm font-semibold text-[#0F172A]">
           {details.weather}
