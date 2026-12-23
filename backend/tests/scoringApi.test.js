@@ -658,4 +658,109 @@ describe('Phase 4 Ball-by-Ball Scoring API & Atomicity', () => {
     expect(stores.matches.get(matchId).nextSequenceNumber).toBe(1);
   });
 
+  it('records full ball flow and reverses state non-destructively on undo without reusing sequence numbers', async () => {
+    const deliveries = [
+      { striker: kohliId, nonStriker: rohitId, bowler: cumminsId, batterRuns: 4 },
+      {
+        striker: kohliId,
+        nonStriker: rohitId,
+        bowler: cumminsId,
+        extraType: 'WIDE',
+        batterRuns: 0,
+        extras: 1,
+      },
+      {
+        striker: kohliId,
+        nonStriker: rohitId,
+        bowler: cumminsId,
+        extraType: 'NO_BALL',
+        batterRuns: 1,
+        isWicket: true,
+        wicketType: 'RUN_OUT',
+        dismissedPlayer: rohitId,
+        fielder: starcId,
+      },
+    ];
+
+    for (const d of deliveries) {
+      const res = await request(app)
+        .post(`/api/admin/matches/${matchId}/innings/${innings1Id}/balls`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(d);
+      expect(res.status).toBe(201);
+    }
+
+    // Score before undo: 4 + 1(wd) + 2(nb+1) = 7, 1 wicket, 1 legal ball
+    const preUndoCard = await request(app).get(
+      `/api/matches/${matchId}/innings/${innings1Id}/scorecard`
+    );
+    expect(preUndoCard.status).toBe(200);
+    expect(preUndoCard.body.scorecard.totalRuns).toBe(7);
+    expect(preUndoCard.body.scorecard.wickets).toBe(1);
+    expect(preUndoCard.body.scorecard.legalBalls).toBe(1);
+    expect(preUndoCard.body.scorecard.fallOfWickets).toHaveLength(1);
+
+    // Undo the run-out no-ball
+    const undoRes = await request(app)
+      .post(
+        `/api/admin/matches/${matchId}/innings/${innings1Id}/undo-last-ball`
+      )
+      .set('Authorization', `Bearer ${scorerToken}`)
+      .send({ reason: 'TV umpire reversed run-out call' });
+    expect(undoRes.status).toBe(200);
+    expect(undoRes.body.undoneBall.isUndone).toBe(true);
+    expect(undoRes.body.audit.actionType).toBe('BALL_UNDONE');
+    expect(undoRes.body.scorecard.totalRuns).toBe(5);
+    expect(undoRes.body.scorecard.wickets).toBe(0);
+    expect(undoRes.body.scorecard.fallOfWickets).toHaveLength(0);
+    // Undone ball still exists in Ball collection (never deleted)
+    expect(stores.balls.size).toBe(3);
+
+    // Next delivery must get sequenceNumber 5 (1,2,3 were balls, 4 was undo audit) -> never reuses 3!
+    const nextBall = await request(app)
+      .post(`/api/admin/matches/${matchId}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        striker: kohliId,
+        nonStriker: rohitId,
+        bowler: cumminsId,
+        batterRuns: 6,
+      });
+    expect(nextBall.status).toBe(201);
+    expect(nextBall.body.ball.sequenceNumber).toBe(5);
+
+    // Public endpoints: /summary and /balls pagination
+    const summaryRes = await request(app).get(
+      `/api/matches/${matchId}/innings/${innings1Id}/summary`
+    );
+    expect(summaryRes.status).toBe(200);
+    expect(summaryRes.body.summary.totalRuns).toBe(11);
+    expect(summaryRes.body.summary.overs).toBe('0.2');
+
+    const ballsRes = await request(app).get(
+      `/api/matches/${matchId}/innings/${innings1Id}/balls?page=1&limit=2&order=desc`
+    );
+    expect(ballsRes.status).toBe(200);
+    expect(ballsRes.body.balls).toHaveLength(2);
+    expect(ballsRes.body.pagination.total).toBe(3);
+    expect(ballsRes.body.pagination.totalPages).toBe(2);
+
+    // Prevent undo in innings1 once innings2 has a later active ball
+    await request(app)
+      .post(`/api/admin/matches/${matchId}/innings/${innings2Id}/balls`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        striker: cumminsId,
+        nonStriker: starcId,
+        bowler: kohliId,
+        batterRuns: 1,
+      });
+    const blockedUndo = await request(app)
+      .post(
+        `/api/admin/matches/${matchId}/innings/${innings1Id}/undo-last-ball`
+      )
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Cannot undo earlier innings' });
+    expect(blockedUndo.status).toBe(409);
+  });
 });
