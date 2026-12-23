@@ -1,3 +1,4 @@
+import { WS_SERVER_EVENT_TYPES } from '../constants/appConstants.js';
 import { HTTP_STATUS } from '../constants/httpStatus.js';
 import {
   Innings,
@@ -7,7 +8,9 @@ import {
 import { Match } from '../models/Match.js';
 import { ApiError } from '../utils/ApiError.js';
 import { assertValidObjectId } from '../utils/objectId.js';
+import { enqueueOutboxEvent } from '../utils/outboxHelper.js';
 import { runInTransaction } from '../utils/transaction.js';
+import { notifyOutboxCommitted } from '../websocket/outboxPublisher.js';
 
 function formatInnings(doc) {
   const obj = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
@@ -69,6 +72,7 @@ export async function createInnings(matchId, payload) {
     );
   }
 
+  let emittedLifecycleEvent = false;
   const created = await runInTransaction(async (session) => {
     const createOpts = session ? { session } : {};
     const [doc] = await Innings.create(
@@ -93,11 +97,31 @@ export async function createInnings(matchId, payload) {
       match.currentInnings < payload.inningsNumber
     ) {
       match.currentInnings = payload.inningsNumber;
+    }
+
+    if (payload.inningsStatus === 'IN_PROGRESS') {
+      match.nextSequenceNumber = (Number(match.nextSequenceNumber) || 0) + 1;
+      await match.save(createOpts);
+      await enqueueOutboxEvent({
+        matchId,
+        sequenceNumber: match.nextSequenceNumber,
+        eventType: WS_SERVER_EVENT_TYPES.INNINGS_STARTED,
+        payload: {
+          innings: formatInnings(doc),
+        },
+        session,
+      });
+      emittedLifecycleEvent = true;
+    } else if (match.isModified?.('currentInnings') || match.currentInnings === payload.inningsNumber) {
       await match.save(createOpts);
     }
 
     return doc;
   });
+
+  if (emittedLifecycleEvent) {
+    notifyOutboxCommitted();
+  }
 
   const populated = await Innings.findById(created._id)
     .populate('battingTeam', 'name shortName country logo primaryColor')
