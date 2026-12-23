@@ -48,3 +48,43 @@ export const postUndoLastBall = asyncHandler(async (req, res) => {
   });
 });
 
+export const getInningsBallsHandler = asyncHandler(async (req, res) => {
+  const result = await listInningsBalls({
+    matchId: req.params.matchId,
+    inningsId: req.params.inningsId,
+    query: req.validatedQuery || req.query,
+  });
+
+  res.status(HTTP_STATUS.OK).json({
+    success: true,
+    balls: result.balls,
+    pagination: result.pagination,
+  });
+});
+
+export const getInningsScorecardHandler = asyncHandler(async (req, res) => {
+  const result = await getInningsScorecard({
+    matchId: req.params.matchId,
+    inningsId: req.params.inningsId,
+  });
+
+  res.status(HTTP_STATUS.OK).json({
+    success: true,
+    match: result.match,
+    innings: result.innings,
+    scorecard: result.scorecard,
+  });
+});
+
+export const getInningsSummaryHandler = asyncHandler(async (req, res) => {
+  const result = await getInningsSummary({
+    matchId: req.params.matchId,
+    inningsId: req.params.inningsId,
+  });
+
+  res.status(HTTP_STATUS.OK).json({
+    success: true,
+    match: result.match,
+    summary: result.summary,
+  });
+});
