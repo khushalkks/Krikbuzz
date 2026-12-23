@@ -142,5 +142,99 @@ export function useLiveSocket({
     );
   }, []);
 
+  const handleServerEvent = useCallback(
+    (event) => {
+      if (!event || typeof event !== 'object') return;
+      lastActivityRef.current = Date.now();
+
+      if (event.type === 'PONG') {
+        return;
+      }
+      if (event.type === 'PING') {
+        sendRaw({ type: 'PING' });
+        return;
+      }
+
+      if (event.eventId) {
+        if (seenEventIdsRef.current.has(event.eventId)) {
+          return;
+        }
+        seenEventIdsRef.current.add(event.eventId);
+        if (seenEventIdsRef.current.size > 2000) {
+          const oldest = seenEventIdsRef.current.values().next().value;
+          seenEventIdsRef.current.delete(oldest);
+        }
+      }
+
+      const mId = event.matchId ? String(event.matchId) : null;
+
+      if (event.type === 'REPLAY_STARTED' && mId) {
+        replayingMatchesRef.current.add(mId);
+        return;
+      }
+
+      if (event.type === 'REPLAY_COMPLETED' && mId) {
+        replayingMatchesRef.current.delete(mId);
+        const wm = event.payload?.watermarkSequence ?? event.sequenceNumber;
+        if (wm !== null && wm !== undefined) {
+          recordSequence(mId, wm);
+        }
+        return;
+      }
+
+      if (event.type === 'MATCH_SNAPSHOT' && mId) {
+        replayingMatchesRef.current.delete(mId);
+        recordSequence(mId, event.sequenceNumber ?? 0);
+        setLastMessage(event);
+        onEventRef.current?.(event);
+        return;
+      }
+
+      if (event.type === 'SUBSCRIBED' && mId) {
+        if (
+          event.sequenceNumber !== null &&
+          event.sequenceNumber !== undefined &&
+          !lastSequenceRef.current.has(mId)
+        ) {
+          recordSequence(mId, event.sequenceNumber);
+        }
+        return;
+      }
+
+      if (event.type === 'ERROR') {
+        setError(event.payload?.message || 'WebSocket stream error');
+        return;
+      }
+
+      if (ORDERED_EVENT_TYPES.has(event.type) && mId) {
+        const incomingSeq = Number(event.sequenceNumber);
+        const currentSeq = lastSequenceRef.current.get(mId);
+
+        if (currentSeq !== undefined && incomingSeq <= currentSeq) {
+          // Duplicate or stale sequence -> drop cleanly
+          return;
+        }
+
+        if (
+          currentSeq !== undefined &&
+          incomingSeq > currentSeq + 1 &&
+          !replayingMatchesRef.current.has(mId)
+        ) {
+          // Sequence gap detected -> trigger replay recovery from last processed sequence
+          subscribeMatch(mId);
+          return;
+        }
+
+        if (!Number.isNaN(incomingSeq)) {
+          recordSequence(mId, incomingSeq);
+        }
+      }
+
+      setLastMessage(event);
+      onEventRef.current?.(event);
+    },
+    [recordSequence, sendRaw, subscribeMatch]
+  );
+
   return { status, setStatus };
 }
