@@ -197,4 +197,157 @@ describe('scoringEngine cricket rules and scorecard calculation', () => {
     expect(retiredHurt.countsAsTeamWicket).toBe(false);
   });
 
+  it('calculates strike rate, bowler economy, maiden overs, fall of wickets, and zero-denominator guards', () => {
+    expect(calculateStrikeRate(0, 0)).toBe(0);
+    expect(calculateEconomy(0, 0)).toBe(0);
+    expect(toNumericOvers(7)).toBe(1.1);
+
+    const balls = [
+      // Over 0: maiden over with 1 leg-bye + 5 dots (0 runs charged to bowler -> 1 maiden!)
+      {
+        _id: 'b1',
+        sequenceNumber: 1,
+        overNumber: 0,
+        deliveryNumber: 1,
+        striker: STRIKER,
+        nonStriker: NON_STRIKER,
+        bowler: BOWLER,
+        batterRuns: 0,
+        extras: 1,
+        totalRuns: 1,
+        extraType: 'LEG_BYE',
+        isLegalDelivery: true,
+        isWicket: false,
+        nextStriker: NON_STRIKER,
+        nextNonStriker: STRIKER,
+      },
+      ...[2, 3, 4, 5, 6].map((d, i) => ({
+        _id: `b${d}`,
+        sequenceNumber: d,
+        overNumber: 0,
+        deliveryNumber: d,
+        striker: d === 6 ? NON_STRIKER : NON_STRIKER,
+        nonStriker: STRIKER,
+        bowler: BOWLER,
+        batterRuns: 0,
+        extras: 0,
+        totalRuns: 0,
+        extraType: 'NONE',
+        isLegalDelivery: true,
+        isWicket: false,
+        nextStriker: i === 4 ? STRIKER : NON_STRIKER,
+        nextNonStriker: i === 4 ? NON_STRIKER : STRIKER,
+      })),
+      // Over 1: 4, wide, no-ball+6, caught wicket
+      {
+        _id: 'b7',
+        sequenceNumber: 7,
+        overNumber: 1,
+        deliveryNumber: 1,
+        striker: STRIKER,
+        nonStriker: NON_STRIKER,
+        bowler: BOWLER,
+        batterRuns: 4,
+        extras: 0,
+        totalRuns: 4,
+        extraType: 'NONE',
+        isLegalDelivery: true,
+        isWicket: false,
+        nextStriker: STRIKER,
+        nextNonStriker: NON_STRIKER,
+      },
+      {
+        _id: 'b8',
+        sequenceNumber: 8,
+        overNumber: 1,
+        deliveryNumber: 2,
+        striker: STRIKER,
+        nonStriker: NON_STRIKER,
+        bowler: BOWLER,
+        batterRuns: 0,
+        extras: 1,
+        totalRuns: 1,
+        extraType: 'WIDE',
+        isLegalDelivery: false,
+        isWicket: false,
+        nextStriker: STRIKER,
+        nextNonStriker: NON_STRIKER,
+      },
+      {
+        _id: 'b9',
+        sequenceNumber: 9,
+        overNumber: 1,
+        deliveryNumber: 2,
+        striker: STRIKER,
+        nonStriker: NON_STRIKER,
+        bowler: BOWLER,
+        batterRuns: 6,
+        extras: 1,
+        totalRuns: 7,
+        extraType: 'NO_BALL',
+        isLegalDelivery: false,
+        isWicket: false,
+        nextStriker: STRIKER,
+        nextNonStriker: NON_STRIKER,
+      },
+      {
+        _id: 'b10',
+        sequenceNumber: 10,
+        overNumber: 1,
+        deliveryNumber: 2,
+        striker: STRIKER,
+        nonStriker: NON_STRIKER,
+        bowler: BOWLER,
+        batterRuns: 0,
+        extras: 0,
+        totalRuns: 0,
+        extraType: 'NONE',
+        isLegalDelivery: true,
+        isWicket: true,
+        wicketType: 'CAUGHT',
+        dismissedPlayer: STRIKER,
+        fielder: FIELDER,
+        nextStriker: null,
+        nextNonStriker: NON_STRIKER,
+      },
+    ];
+
+    const scorecard = calculateInningsScorecard({
+      innings: {},
+      balls,
+      playersById: PLAYERS,
+    });
+
+    expect(scorecard.totalRuns).toBe(13);
+    expect(scorecard.wickets).toBe(1);
+    expect(scorecard.legalBalls).toBe(8);
+    expect(scorecard.overs).toBe('1.2');
+    expect(scorecard.extrasBreakdown).toEqual({
+      wides: 1,
+      noBalls: 1,
+      byes: 0,
+      legByes: 1,
+      penalty: 0,
+    });
+
+    const kohli = scorecard.batterStats.find((b) => b.playerId === STRIKER);
+    // Faced: leg-bye (0) + 4 + no-ball (6) + wicket dot (0) = 4 balls, 10 runs (wide does NOT count as ball faced)
+    expect(kohli.runs).toBe(10);
+    expect(kohli.balls).toBe(4);
+    expect(kohli.strikeRate).toBe(250);
+    expect(kohli.dismissalText).toBe('c G Maxwell b P Cummins');
+
+    const cummins = scorecard.bowlingStats.find((b) => b.playerId === BOWLER);
+    // Conceded: 0 (leg bye) + 4 + 1 (wide) + 7 (no ball) = 12 runs in 8 legal balls (1.2 ov), 1 maiden, 1 wicket
+    expect(cummins.runs).toBe(12);
+    expect(cummins.legalBalls).toBe(8);
+    expect(cummins.overs).toBe('1.2');
+    expect(cummins.maidens).toBe(1);
+    expect(cummins.wickets).toBe(1);
+    expect(cummins.economy).toBe(9);
+
+    expect(scorecard.fallOfWickets).toHaveLength(1);
+    expect(scorecard.fallOfWickets[0].score).toBe(13);
+    expect(scorecard.fallOfWickets[0].over).toBe('1.2');
+  });
 });
