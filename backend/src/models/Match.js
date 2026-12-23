@@ -96,6 +96,11 @@ const matchSchema = new mongoose.Schema(
       max: 4,
       default: 0,
     },
+    nextSequenceNumber: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
     isDemo: {
       type: Boolean,
       default: false,
