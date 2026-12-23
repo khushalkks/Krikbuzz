@@ -184,6 +184,23 @@ export function ScorecardTab({ details }) {
               </p>
             </Card>
           )}
+          {(details?.fallOfWickets?.length || 0) > 0 && (
+            <Card className="p-5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                Fall of Wickets
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2 text-xs font-mono text-[#334155]">
+                {details.fallOfWickets.map((fow) => (
+                  <span
+                    key={`${fow.wicketNumber}-${fow.legalBalls}`}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1"
+                  >
+                    {fow.wicketNumber}-{fow.score} ({fow.dismissedPlayerName || 'Out'}, {fow.over} ov)
+                  </span>
+                ))}
+              </div>
+            </Card>
+          )}
         </div>
       )}
     </div>
