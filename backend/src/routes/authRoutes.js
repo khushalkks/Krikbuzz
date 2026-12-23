@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { USER_ROLES } from '../constants/appConstants.js';
 import {
   adminStatusCheck,
+  createWsTicket,
   getMe,
   login,
   logout,
@@ -27,6 +28,8 @@ router.post(
 router.post('/login', authRateLimiter, validateRequest(loginSchema), login);
 
 router.get('/me', authenticateUser, getMe);
+
+router.post('/ws-ticket', authenticateUser, createWsTicket);
 
 router.post('/logout', logout);
 
