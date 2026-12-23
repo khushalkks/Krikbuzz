@@ -4,6 +4,7 @@ import { WS_EVENT_VERSION } from '../constants/appConstants.js';
 export function buildServerEvent({
   type,
   matchId = null,
+  roomId = null,
   sequenceNumber = null,
   payload = {},
   eventId = crypto.randomUUID(),
@@ -14,6 +15,7 @@ export function buildServerEvent({
     type,
     eventId: String(eventId),
     matchId: matchId ? String(matchId) : null,
+    ...(roomId ? { roomId: String(roomId) } : {}),
     sequenceNumber:
       sequenceNumber === null || sequenceNumber === undefined
         ? null
