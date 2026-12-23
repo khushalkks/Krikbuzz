@@ -132,5 +132,15 @@ export function useLiveSocket({
     [sendRaw]
   );
 
+  const recordSequence = useCallback((mId, seq) => {
+    if (!mId || seq === null || seq === undefined) return;
+    const key = String(mId);
+    const numSeq = Number(seq);
+    lastSequenceRef.current.set(key, numSeq);
+    setLastSequenceByMatch((prev) =>
+      prev[key] === numSeq ? prev : { ...prev, [key]: numSeq }
+    );
+  }, []);
+
   return { status, setStatus };
 }
