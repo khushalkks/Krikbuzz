@@ -190,6 +190,42 @@ function formatBallChipOutcome(ball) {
   return String(ball.batterRuns ?? 0);
 }
 
+function buildOverAnalyticsSeries(matchDoc, inningsDocs = [], scorecardsById = {}) {
+  const teamAId = String(matchDoc.teamA?._id || matchDoc.teamA || '');
+  const overRows = new Map();
+
+  for (const inn of inningsDocs) {
+    const sc = scorecardsById[String(inn._id)];
+    if (!sc?.overProgression?.length) continue;
+    const isHomeBatting =
+      String(inn.battingTeam?._id || inn.battingTeam || '') === teamAId;
+
+    for (const ov of sc.overProgression) {
+      if (!overRows.has(ov.overNumber)) {
+        overRows.set(ov.overNumber, {
+          over: ov.overLabel || `Ov ${ov.overNumber}`,
+          home: null,
+          away: null,
+          homeTotal: null,
+          awayTotal: null,
+        });
+      }
+      const row = overRows.get(ov.overNumber);
+      if (isHomeBatting) {
+        row.home = ov.runs;
+        row.homeTotal = ov.cumulativeRuns;
+      } else {
+        row.away = ov.runs;
+        row.awayTotal = ov.cumulativeRuns;
+      }
+    }
+  }
+
+  return Array.from(overRows.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([, row]) => row);
+}
+
 export async function fetchMatchCentreData(matchId, { signal } = {}) {
   if (isBackendConfigured()) {
     try {
