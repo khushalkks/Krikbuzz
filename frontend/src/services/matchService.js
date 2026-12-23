@@ -428,3 +428,144 @@ export async function fetchMatchCentreData(matchId, { signal } = {}) {
     details: structuredClone(details),
   };
 }
+
+function buildCreaseAndScorecardFields({
+  matchDoc,
+  inningsList,
+  activeInnings,
+  activeScorecard,
+  activeBalls = [],
+  scorecardsById = {},
+}) {
+  const adaptedMatch = adaptBackendMatchToCard(matchDoc, inningsList);
+  if (activeScorecard) {
+    const creaseStriker = activeScorecard.currentCrease?.striker;
+    const creaseNonStriker = activeScorecard.currentCrease?.nonStriker;
+    const creaseBowler = activeScorecard.currentCrease?.bowler;
+
+    adaptedMatch.striker = creaseStriker
+      ? {
+          name: creaseStriker.shortName || creaseStriker.name || 'Striker',
+          runs: creaseStriker.runs ?? 0,
+          balls: creaseStriker.balls ?? 0,
+          fours: creaseStriker.fours ?? 0,
+          sixes: creaseStriker.sixes ?? 0,
+        }
+      : null;
+    adaptedMatch.nonStriker = creaseNonStriker
+      ? {
+          name:
+            creaseNonStriker.shortName ||
+            creaseNonStriker.name ||
+            'Non-striker',
+          runs: creaseNonStriker.runs ?? 0,
+          balls: creaseNonStriker.balls ?? 0,
+          fours: creaseNonStriker.fours ?? 0,
+          sixes: creaseNonStriker.sixes ?? 0,
+        }
+      : null;
+    adaptedMatch.bowler = creaseBowler
+      ? {
+          name: creaseBowler.shortName || creaseBowler.name || 'Bowler',
+          overs: creaseBowler.overs || '0.0',
+          maidens: creaseBowler.maidens ?? 0,
+          runs: creaseBowler.runs ?? 0,
+          wickets: creaseBowler.wickets ?? 0,
+          economy: creaseBowler.economy ?? '0.00',
+        }
+      : null;
+    adaptedMatch.partnership = activeScorecard.partnership || null;
+    adaptedMatch.recentBalls = activeBalls
+      .slice(0, 6)
+      .reverse()
+      .map(formatBallChipOutcome);
+  }
+
+  const inningsSummary = inningsList.map((inn) => ({
+    id: String(inn._id),
+    inningsNumber: inn.inningsNumber,
+    battingTeamId: inn.battingTeam?._id
+      ? String(inn.battingTeam._id)
+      : String(inn.battingTeam || ''),
+    battingTeamName: inn.battingTeam?.name || 'Batting Team',
+    battingTeamShort: inn.battingTeam?.shortName || '',
+    bowlingTeamName: inn.bowlingTeam?.name || 'Bowling Team',
+    totalRuns: inn.totalRuns,
+    wickets: inn.wickets,
+    overs: inn.overs,
+    runRate: inn.runRate,
+    extras: inn.extras,
+    inningsStatus: inn.inningsStatus,
+  }));
+
+  const strikerId = activeScorecard?.currentCrease?.striker?.playerId;
+  const bowlerId = activeScorecard?.currentCrease?.bowler?.playerId;
+
+  const battingCard = (activeScorecard?.batterStats || []).map((row) => ({
+    playerId: row.playerId,
+    name: row.name,
+    status: row.dismissalText || (row.isOut ? 'out' : 'not out'),
+    runs: row.runs,
+    balls: row.balls,
+    fours: row.fours,
+    sixes: row.sixes,
+    sr: row.strikeRate,
+    isStriker: Boolean(strikerId && row.playerId === strikerId),
+  }));
+
+  const bowlingCard = (activeScorecard?.bowlingStats || []).map((row) => ({
+    playerId: row.playerId,
+    name: row.name,
+    overs: row.overs,
+    maidens: row.maidens,
+    runs: row.runs,
+    wickets: row.wickets,
+    econ: row.economy,
+    isCurrent: Boolean(bowlerId && row.playerId === bowlerId),
+  }));
+
+  const commentary = activeBalls.map((ball) => ({
+    id: String(ball._id || ball.sequenceNumber),
+    over: `${ball.overNumber}.${ball.deliveryNumber}`,
+    outcome: formatBallChipOutcome(ball),
+    bowler: ball.bowler?.shortName || ball.bowler?.fullName || 'Bowler',
+    batter: ball.striker?.shortName || ball.striker?.fullName || 'Batter',
+    text: ball.commentary || '',
+  }));
+
+  const overAnalytics = buildOverAnalyticsSeries(
+    matchDoc,
+    inningsList,
+    scorecardsById
+  );
+
+  const battingTeamLabel =
+    activeInnings?.battingTeam?.name || adaptedMatch.homeTeam.name;
+  const bowlingTeamLabel =
+    activeInnings?.bowlingTeam?.name || adaptedMatch.awayTeam.name;
+
+  return {
+    match: adaptedMatch,
+    details: {
+      battingTeamName: battingTeamLabel,
+      bowlingTeamName: bowlingTeamLabel,
+      inningsSummary,
+      extrasBreakdown: activeScorecard?.extrasBreakdown || null,
+      fallOfWickets: activeScorecard?.fallOfWickets || [],
+      momentumSummary:
+        activeScorecard && activeBalls.length > 0
+          ? `${battingTeamLabel} ${activeScorecard.totalRuns}/${activeScorecard.wickets} in ${activeScorecard.overs} overs (CRR ${activeScorecard.runRate}).`
+          : inningsSummary.length > 0
+            ? `Persisted innings summaries synced (${inningsSummary.length} innings recorded).`
+            : 'Match has not started yet.',
+      pitchReport: `Venue: ${adaptedMatch.venue}`,
+      weather: `${adaptedMatch.format} • ${adaptedMatch.status}`,
+      umpires: 'Match officials pending',
+      battingCard,
+      bowlingCard,
+      commentary,
+      overAnalytics,
+    },
+  };
+}
+
