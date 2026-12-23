@@ -78,10 +78,30 @@ backend/
 `fullName`, `shortName`, `team` (ObjectId -> `Team`, indexed), `role` (`BATTER` | `BOWLER` | `ALL_ROUNDER` | `WICKET_KEEPER`), `battingStyle`, `bowlingStyle`, `nationality`, `image`, timestamps. Compound unique index `{ team: 1, fullName: 1 }` prevents duplicate players within the same team.
 
 ### `Match`
-`title`, `shortTitle`, `format` (`T20` | `ODI` | `TEST`, indexed), `teamA` (ObjectId -> `Team`), `teamB` (ObjectId -> `Team`), `venue`, `city`, `country`, `startTime` (Date, indexed), `status` (`UPCOMING` | `LIVE` | `COMPLETED` | `ABANDONED`, indexed), `tossWinner`, `tossDecision` (`BAT` | `BOWL`), `winner`, `resultDescription`, `currentInnings`, `isDemo` (Boolean), timestamps. Pre-validate enforces `teamA !== teamB` and validates `tossWinner`/`winner` belong to the match.
+`title`, `shortTitle`, `format` (`T20` | `ODI` | `TEST`, indexed), `teamA` (ObjectId -> `Team`), `teamB` (ObjectId -> `Team`), `venue`, `city`, `country`, `startTime` (Date, indexed), `status` (`UPCOMING` | `LIVE` | `COMPLETED` | `ABANDONED`, indexed), `tossWinner`, `tossDecision` (`BAT` | `BOWL`), `winner`, `resultDescription`, `currentInnings`, `nextSequenceNumber` (monotonic atomic match sequence counter), `isDemo` (Boolean), timestamps. Pre-validate enforces `teamA !== teamB` and validates `tossWinner`/`winner` belong to the match.
 
 ### `Innings`
-`match` (ObjectId -> `Match`, indexed), `inningsNumber` (1–4), `battingTeam` (ObjectId -> `Team`), `bowlingTeam` (ObjectId -> `Team`), `totalRuns`, `wickets` (0–10), `legalBalls`, `extras`, `inningsStatus` (`NOT_STARTED` | `IN_PROGRESS` | `COMPLETED` | `DECLARED`), timestamps. Unique compound index `{ match: 1, inningsNumber: 1 }`.
+`match` (ObjectId -> `Match`, indexed), `inningsNumber` (1–4), `battingTeam` (ObjectId -> `Team`), `bowlingTeam` (ObjectId -> `Team`), `totalRuns`, `wickets` (0–10), `legalBalls`, `extras`, `extrasBreakdown` (`wides`, `noBalls`, `byes`, `legByes`, `penalty`), `currentStriker`, `currentNonStriker`, `currentBowler`, `partnershipRuns`, `partnershipBalls`, `fallOfWickets`, `lastSequenceNumber`, `inningsStatus` (`NOT_STARTED` | `IN_PROGRESS` | `COMPLETED` | `DECLARED`), timestamps. Unique compound index `{ match: 1, inningsNumber: 1 }`.
+
+### `Ball`
+`match` (ObjectId -> `Match`), `innings` (ObjectId -> `Innings`), `sequenceNumber` (monotonic per match), `inningsBallNumber`, `overNumber` (0-indexed), `deliveryNumber` (1–6), `striker`, `nonStriker`, `bowler`, `batterRuns`, `extras`, `totalRuns`, `extraType` (`NONE` | `WIDE` | `NO_BALL` | `BYE` | `LEG_BYE` | `PENALTY`), `isLegalDelivery`, `isWicket`, `wicketType` (`BOWLED` | `CAUGHT` | `LBW` | `RUN_OUT` | `STUMPED` | `HIT_WICKET` | `RETIRED_HURT` | `RETIRED_OUT`), `dismissedPlayer`, `fielder`, `commentary`, `nextStriker`, `nextNonStriker`, `idempotencyKey`, `isUndone`, `undoneAt`, `undoneBy`, `undoReason`, `createdBy`, timestamps. Enforces unique `{ match: 1, sequenceNumber: 1 }` and unique partial `{ match: 1, idempotencyKey: 1 }`.
+
+### `ScoringAudit`
+`match`, `innings`, `ball`, `sequenceNumber`, `actionType` (`BALL_RECORDED` | `BALL_UNDONE` | `BALL_CORRECTED`), `previousState`, `newState`, `performedBy`, `reason`, `timestamp`.
+
+---
+
+## Cricket Scoring Rules, Sequence Allocation & Undo Strategy
+
+- **Legal Deliveries & Run Accounting**: `NONE`, `BYE`, and `LEG_BYE` count as legal balls (`legalBalls += 1`); `WIDE`, `NO_BALL`, and `PENALTY` do not advance `legalBalls`. Bowlers are charged `batterRuns` plus `WIDE`/`NO_BALL` extras (`BYE`, `LEG_BYE`, and `PENALTY` do not charge the bowler). Batters face balls on all deliveries except `WIDE` and `PENALTY`.
+- **Wickets & Strike Rotation**: `BOWLED`, `CAUGHT`, `LBW`, `STUMPED`, and `HIT_WICKET` credit the bowler and count as team wickets; `RUN_OUT` and `RETIRED_OUT` count as team wickets without crediting the bowler; `RETIRED_HURT` retires the batter without incrementing team wickets or bowler wickets. Strike rotates on odd running runs and again upon completing the 6th legal delivery of an over.
+- **Formulas**:
+  - `Overs = floor(legalBalls / 6) + (legalBalls % 6) / 10`
+  - `CRR = (totalRuns / legalBalls) * 6` (returns `'0.00'` when `legalBalls === 0`)
+  - `Strike Rate = (batterRuns / ballsFaced) * 100` (returns `0` when `ballsFaced === 0`)
+  - `Economy = (bowlerConcededRuns / legalBallsBowled) * 6` (returns `0` when `legalBallsBowled === 0`)
+- **Sequence & Idempotency**: Each scoring write allocates the next sequence atomically via `Match.findOneAndUpdate({ _id }, { $inc: { nextSequenceNumber: 1 } })` inside a MongoDB session transaction (`runInTransaction`). Repeating a request with the same `Idempotency-Key` header returns `200 OK` (`deduplicated: true`) without creating duplicate balls.
+- **Non-Destructive Undo**: `POST /api/admin/matches/:matchId/innings/:inningsId/undo-last-ball` marks the latest active `Ball` document `isUndone: true`, allocates a new monotonic sequence for the `BALL_UNDONE` `ScoringAudit` entry (never reusing undone sequence numbers or physically deleting balls), and recomputes `Innings` aggregates inside the transaction. Undo is blocked (`409 Conflict`) if a later non-undone event exists in the match.
 
 ---
 
