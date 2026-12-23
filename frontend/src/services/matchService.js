@@ -569,3 +569,153 @@ function buildCreaseAndScorecardFields({
   };
 }
 
+function applyScorecardPayloadToCentre(prevData, { summary, scorecard, ball, undoneBallId }) {
+  if (!prevData?.match || !prevData?.details) return prevData;
+
+  const prevMatch = prevData.match;
+  const prevDetails = prevData.details;
+  const nextSummaryList = (prevDetails.inningsSummary || []).map((inn) =>
+    String(inn.id) === String(summary?._id)
+      ? {
+          ...inn,
+          totalRuns: summary.totalRuns,
+          wickets: summary.wickets,
+          overs: summary.overs,
+          runRate: summary.runRate,
+          extras: summary.extras,
+          inningsStatus: summary.inningsStatus,
+        }
+      : inn
+  );
+
+  const battingId = String(
+    summary?.battingTeam?._id || summary?.battingTeam || ''
+  );
+
+  const updateTeamScore = (team) => {
+    if (!summary) return team;
+    const isBatting =
+      (battingId && team.id === battingId) ||
+      (team.name &&
+        summary.battingTeam?.name &&
+        team.name === summary.battingTeam.name);
+    if (!isBatting) {
+      return { ...team, isBatting: false };
+    }
+    return {
+      ...team,
+      isBatting: true,
+      score: `${summary.totalRuns}/${summary.wickets}`,
+      overs: summary.overs,
+    };
+  };
+
+  const nextMatch = {
+    ...prevMatch,
+    currentOver: scorecard?.overs ?? summary?.overs ?? prevMatch.currentOver,
+    runRate: scorecard?.runRate ?? summary?.runRate ?? prevMatch.runRate,
+    homeTeam: updateTeamScore(prevMatch.homeTeam),
+    awayTeam: updateTeamScore(prevMatch.awayTeam),
+    equation: summary
+      ? `${prevDetails.battingTeamName || 'Batting'}: ${summary.totalRuns}/${summary.wickets} (${summary.overs} ov)`
+      : prevMatch.equation,
+  };
+
+  if (scorecard) {
+    const cs = scorecard.currentCrease?.striker;
+    const cns = scorecard.currentCrease?.nonStriker;
+    const cb = scorecard.currentCrease?.bowler;
+
+    nextMatch.striker = cs
+      ? {
+          name: cs.shortName || cs.name || 'Striker',
+          runs: cs.runs ?? 0,
+          balls: cs.balls ?? 0,
+          fours: cs.fours ?? 0,
+          sixes: cs.sixes ?? 0,
+        }
+      : null;
+    nextMatch.nonStriker = cns
+      ? {
+          name: cns.shortName || cns.name || 'Non-striker',
+          runs: cns.runs ?? 0,
+          balls: cns.balls ?? 0,
+          fours: cns.fours ?? 0,
+          sixes: cns.sixes ?? 0,
+        }
+      : null;
+    nextMatch.bowler = cb
+      ? {
+          name: cb.shortName || cb.name || 'Bowler',
+          overs: cb.overs || '0.0',
+          maidens: cb.maidens ?? 0,
+          runs: cb.runs ?? 0,
+          wickets: cb.wickets ?? 0,
+          economy: cb.economy ?? '0.00',
+        }
+      : null;
+    nextMatch.partnership = scorecard.partnership || null;
+  }
+
+  let nextRecentBalls = prevMatch.recentBalls || [];
+  let nextCommentary = prevDetails.commentary || [];
+
+  if (ball) {
+    const chip = formatBallChipOutcome(ball);
+    nextRecentBalls = [...nextRecentBalls, chip].slice(-6);
+    const ballKey = String(ball._id || ball.sequenceNumber);
+    if (!nextCommentary.some((c) => c.id === ballKey)) {
+      nextCommentary = [
+        {
+          id: ballKey,
+          over: `${ball.overNumber}.${ball.deliveryNumber}`,
+          outcome: chip,
+          bowler: ball.bowler?.shortName || ball.bowler?.fullName || 'Bowler',
+          batter: ball.striker?.shortName || ball.striker?.fullName || 'Batter',
+          text: ball.commentary || '',
+        },
+        ...nextCommentary,
+      ].slice(0, 50);
+    }
+  } else if (undoneBallId) {
+    nextCommentary = nextCommentary.filter((c) => c.id !== String(undoneBallId));
+    nextRecentBalls = nextCommentary
+      .slice(0, 6)
+      .reverse()
+      .map((c) => c.outcome);
+  }
+
+  nextMatch.recentBalls = nextRecentBalls;
+
+  const strikerId = scorecard?.currentCrease?.striker?.playerId;
+  const bowlerId = scorecard?.currentCrease?.bowler?.playerId;
+
+  const nextBattingCard = scorecard?.batterStats
+    ? scorecard.batterStats.map((row) => ({
+        playerId: row.playerId,
+        name: row.name,
+        status: row.dismissalText || (row.isOut ? 'out' : 'not out'),
+        runs: row.runs,
+        balls: row.balls,
+        fours: row.fours,
+        sixes: row.sixes,
+        sr: row.strikeRate,
+        isStriker: Boolean(strikerId && row.playerId === strikerId),
+      }))
+    : prevDetails.battingCard;
+
+  const nextBowlingCard = scorecard?.bowlingStats
+    ? scorecard.bowlingStats.map((row) => ({
+        playerId: row.playerId,
+        name: row.name,
+        overs: row.overs,
+        maidens: row.maidens,
+        runs: row.runs,
+        wickets: row.wickets,
+        econ: row.economy,
+        isCurrent: Boolean(bowlerId && row.playerId === bowlerId),
+      }))
+    : prevDetails.bowlingCard;
+
+  return { match: nextMatch, details: { ...prevDetails, battingCard: nextBattingCard, bowlingCard: nextBowlingCard, commentary: nextCommentary } };
+}
