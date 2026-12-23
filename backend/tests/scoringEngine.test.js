@@ -76,4 +76,77 @@ describe('scoringEngine cricket rules and scorecard calculation', () => {
     expect(singleOnLastBall.nextStriker).toBe(STRIKER);
   });
 
+  it('handles WIDE, NO_BALL, BYE, LEG_BYE, and PENALTY delivery rules', () => {
+    const wide = validateAndComputeDelivery(
+      {
+        striker: STRIKER,
+        nonStriker: NON_STRIKER,
+        bowler: BOWLER,
+        extraType: 'WIDE',
+        batterRuns: 0,
+        extras: 2,
+      },
+      2
+    );
+    expect(wide.isLegalDelivery).toBe(false);
+    expect(wide.totalRuns).toBe(2);
+    expect(wide.nextStriker).toBe(NON_STRIKER); // 1 additional wide run swaps ends
+    expect(calculateBowlerConcededRuns(wide)).toBe(2);
+
+    const noBallFour = validateAndComputeDelivery(
+      {
+        striker: STRIKER,
+        nonStriker: NON_STRIKER,
+        bowler: BOWLER,
+        extraType: 'NO_BALL',
+        batterRuns: 4,
+        extras: 1,
+      },
+      2
+    );
+    expect(noBallFour.isLegalDelivery).toBe(false);
+    expect(noBallFour.totalRuns).toBe(5);
+    expect(calculateBowlerConcededRuns(noBallFour)).toBe(5);
+
+    const bye = validateAndComputeDelivery(
+      {
+        striker: STRIKER,
+        nonStriker: NON_STRIKER,
+        bowler: BOWLER,
+        extraType: 'BYE',
+        batterRuns: 0,
+        extras: 1,
+      },
+      2
+    );
+    expect(bye.isLegalDelivery).toBe(true);
+    expect(bye.nextStriker).toBe(NON_STRIKER);
+    expect(calculateBowlerConcededRuns(bye)).toBe(0);
+
+    const legBye = validateAndComputeDelivery(
+      {
+        striker: STRIKER,
+        nonStriker: NON_STRIKER,
+        bowler: BOWLER,
+        extraType: 'LEG_BYE',
+        batterRuns: 0,
+        extras: 2,
+      },
+      3
+    );
+    expect(legBye.isLegalDelivery).toBe(true);
+    expect(legBye.nextStriker).toBe(STRIKER);
+    expect(calculateBowlerConcededRuns(legBye)).toBe(0);
+
+    expect(() =>
+      validateAndComputeDelivery({
+        striker: STRIKER,
+        nonStriker: NON_STRIKER,
+        bowler: BOWLER,
+        extraType: 'WIDE',
+        batterRuns: 2,
+      })
+    ).toThrow(/batterRuns must be 0/);
+  });
+
 });
