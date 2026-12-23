@@ -19,6 +19,23 @@ const ORDERED_EVENT_TYPES = new Set([
   'INNINGS_STARTED',
   'INNINGS_COMPLETED',
   'MATCH_STATUS_CHANGED',
+  'AI_COMMENTARY_CREATED',
+  'AI_COMMENTARY_UPDATED',
+  'AI_COMMENTARY_FAILED',
+]);
+
+const ORDERED_ROOM_EVENT_TYPES = new Set([
+  'CHAT_MESSAGE_CREATED',
+  'CHAT_MESSAGE_UPDATED',
+  'CHAT_MESSAGE_DELETED',
+  'CHAT_MESSAGE_FLAGGED',
+  'CHAT_REACTION_UPDATED',
+  'CHAT_ANNOUNCEMENT_CREATED',
+  'CHAT_POLL_CREATED',
+  'CHAT_POLL_UPDATED',
+  'CHAT_POLL_VOTE_UPDATED',
+  'CHAT_POLL_CLOSED',
+  'CHAT_MODERATION_ACTION',
 ]);
 
 function computeBackoffDelay(attempt, baseMs = 1000, maxMs = 20000) {
@@ -35,6 +52,8 @@ function computeBackoffDelay(attempt, baseMs = 1000, maxMs = 20000) {
 export function useLiveSocket({
   matchId = null,
   matchIds = null,
+  roomId = null,
+  roomIds = null,
   autoConnect = true,
   useTicket = false,
   wsUrl = DEFAULT_WS_URL,
@@ -55,6 +74,15 @@ export function useLiveSocket({
     return Array.from(new Set(list.filter(Boolean).map(String))).sort();
   }, [matchId, matchIds]);
 
+  const targetRoomIds = useMemo(() => {
+    const list = Array.isArray(roomIds)
+      ? roomIds
+      : roomId
+        ? [roomId]
+        : [];
+    return Array.from(new Set(list.filter(Boolean).map(String))).sort();
+  }, [roomId, roomIds]);
+
   const [status, setStatus] = useState(() =>
     autoConnect && effectiveUrl
       ? WS_CONNECTION_STATES.CONNECTING
@@ -63,13 +91,18 @@ export function useLiveSocket({
   const [lastMessage, setLastMessage] = useState(null);
   const [error, setError] = useState(null);
   const [lastSequenceByMatch, setLastSequenceByMatch] = useState({});
+  const [lastSequenceByRoom, setLastSequenceByRoom] = useState({});
 
   const socketRef = useRef(null);
   const onEventRef = useRef(onEvent);
   const targetMatchIdsRef = useRef(targetMatchIds);
+  const targetRoomIdsRef = useRef(targetRoomIds);
   const activeSubscriptionsRef = useRef(new Set());
   const replayingMatchesRef = useRef(new Set());
   const lastSequenceRef = useRef(new Map());
+  const activeRoomSubscriptionsRef = useRef(new Set());
+  const replayingRoomsRef = useRef(new Set());
+  const lastRoomSequenceRef = useRef(new Map());
   const seenEventIdsRef = useRef(new Set());
   const lastActivityRef = useRef(0);
   const reconnectAttemptRef = useRef(0);
@@ -142,6 +175,48 @@ export function useLiveSocket({
     );
   }, []);
 
+  const joinRoom = useCallback(
+    (rId, { forceSnapshot = false } = {}) => {
+      if (!rId) return false;
+      const key = String(rId);
+      const lastSeq = forceSnapshot
+        ? undefined
+        : lastRoomSequenceRef.current.get(key);
+      const msg = {
+        type: 'JOIN_ROOM',
+        roomId: key,
+        ...(lastSeq !== undefined ? { lastSequenceNumber: lastSeq } : {}),
+      };
+      const sent = sendRaw(msg);
+      if (sent) {
+        activeRoomSubscriptionsRef.current.add(key);
+      }
+      return sent;
+    },
+    [sendRaw]
+  );
+
+  const leaveRoom = useCallback(
+    (rId) => {
+      if (!rId) return false;
+      const key = String(rId);
+      activeRoomSubscriptionsRef.current.delete(key);
+      replayingRoomsRef.current.delete(key);
+      return sendRaw({ type: 'LEAVE_ROOM', roomId: key });
+    },
+    [sendRaw]
+  );
+
+  const recordRoomSequence = useCallback((rId, seq) => {
+    if (!rId || seq === null || seq === undefined) return;
+    const key = String(rId);
+    const numSeq = Number(seq);
+    lastRoomSequenceRef.current.set(key, numSeq);
+    setLastSequenceByRoom((prev) =>
+      prev[key] === numSeq ? prev : { ...prev, [key]: numSeq }
+    );
+  }, []);
+
   const handleServerEvent = useCallback(
     (event) => {
       if (!event || typeof event !== 'object') return;
@@ -167,19 +242,30 @@ export function useLiveSocket({
       }
 
       const mId = event.matchId ? String(event.matchId) : null;
+      const rId = event.roomId ? String(event.roomId) : null;
 
-      if (event.type === 'REPLAY_STARTED' && mId) {
-        replayingMatchesRef.current.add(mId);
+      if (event.type === 'REPLAY_STARTED') {
+        if (rId) replayingRoomsRef.current.add(rId);
+        if (mId && !rId) replayingMatchesRef.current.add(mId);
         return;
       }
 
-      if (event.type === 'REPLAY_COMPLETED' && mId) {
-        replayingMatchesRef.current.delete(mId);
+      if (event.type === 'REPLAY_COMPLETED') {
         const wm = event.payload?.watermarkSequence ?? event.sequenceNumber;
-        if (wm !== null && wm !== undefined) {
-          recordSequence(mId, wm);
+        if (rId) {
+          replayingRoomsRef.current.delete(rId);
+          if (wm !== null && wm !== undefined) {
+            recordRoomSequence(rId, wm);
+          }
+          return;
         }
-        return;
+        if (mId) {
+          replayingMatchesRef.current.delete(mId);
+          if (wm !== null && wm !== undefined) {
+            recordSequence(mId, wm);
+          }
+          return;
+        }
       }
 
       if (event.type === 'MATCH_SNAPSHOT' && mId) {
@@ -190,8 +276,26 @@ export function useLiveSocket({
         return;
       }
 
-      if (event.type === 'SUBSCRIBED' && mId) {
+      if (event.type === 'CHAT_ROOM_UPDATED' && rId) {
+        replayingRoomsRef.current.delete(rId);
+        if (event.sequenceNumber !== null && event.sequenceNumber !== undefined) {
+          recordRoomSequence(rId, event.sequenceNumber);
+        }
+        setLastMessage(event);
+        onEventRef.current?.(event);
+        return;
+      }
+
+      if (event.type === 'SUBSCRIBED') {
         if (
+          rId &&
+          event.sequenceNumber !== null &&
+          event.sequenceNumber !== undefined &&
+          !lastRoomSequenceRef.current.has(rId)
+        ) {
+          recordRoomSequence(rId, event.sequenceNumber);
+        } else if (
+          mId &&
           event.sequenceNumber !== null &&
           event.sequenceNumber !== undefined &&
           !lastSequenceRef.current.has(mId)
@@ -203,7 +307,35 @@ export function useLiveSocket({
 
       if (event.type === 'ERROR') {
         setError(event.payload?.message || 'WebSocket stream error');
+        onEventRef.current?.(event);
         return;
+      }
+
+      if (ORDERED_ROOM_EVENT_TYPES.has(event.type) && rId) {
+        const incomingSeq = Number(event.sequenceNumber);
+        const currentSeq = lastRoomSequenceRef.current.get(rId);
+
+        if (
+          !Number.isNaN(incomingSeq) &&
+          currentSeq !== undefined &&
+          incomingSeq <= currentSeq
+        ) {
+          return;
+        }
+
+        if (
+          !Number.isNaN(incomingSeq) &&
+          currentSeq !== undefined &&
+          incomingSeq > currentSeq + 1 &&
+          !replayingRoomsRef.current.has(rId)
+        ) {
+          joinRoom(rId);
+          return;
+        }
+
+        if (!Number.isNaN(incomingSeq)) {
+          recordRoomSequence(rId, incomingSeq);
+        }
       }
 
       if (ORDERED_EVENT_TYPES.has(event.type) && mId) {
@@ -233,7 +365,7 @@ export function useLiveSocket({
       setLastMessage(event);
       onEventRef.current?.(event);
     },
-    [recordSequence, sendRaw, subscribeMatch]
+    [joinRoom, recordRoomSequence, recordSequence, sendRaw, subscribeMatch]
   );
 
   const openSocketRef = useRef(null);
@@ -311,6 +443,9 @@ export function useLiveSocket({
           for (const mId of targetMatchIdsRef.current) {
             subscribeMatch(mId);
           }
+          for (const rId of targetRoomIdsRef.current) {
+            joinRoom(rId);
+          }
 
           clearTimers();
           heartbeatTimerRef.current = setInterval(() => {
@@ -345,6 +480,8 @@ export function useLiveSocket({
           }
           activeSubscriptionsRef.current.clear();
           replayingMatchesRef.current.clear();
+          activeRoomSubscriptionsRef.current.clear();
+          replayingRoomsRef.current.clear();
 
           if (intentionalCloseRef.current || !isMountedRef.current) {
             setStatus(WS_CONNECTION_STATES.DISCONNECTED);
@@ -364,6 +501,7 @@ export function useLiveSocket({
       effectiveUrl,
       handleServerEvent,
       heartbeatIntervalMs,
+      joinRoom,
       scheduleReconnect,
       sendRaw,
       staleTimeoutMs,
@@ -397,6 +535,27 @@ export function useLiveSocket({
     }
   }, [subscribeMatch, targetMatchIds, unsubscribeMatch]);
 
+  // Synchronize chat room subscriptions dynamically without reopening connection
+  useEffect(() => {
+    targetRoomIdsRef.current = targetRoomIds;
+    const ws = socketRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
+
+    const desired = new Set(targetRoomIds);
+    for (const currentRoom of Array.from(activeRoomSubscriptionsRef.current)) {
+      if (!desired.has(currentRoom)) {
+        leaveRoom(currentRoom);
+      }
+    }
+    for (const nextRoom of targetRoomIds) {
+      if (!activeRoomSubscriptionsRef.current.has(nextRoom)) {
+        joinRoom(nextRoom);
+      }
+    }
+  }, [joinRoom, leaveRoom, targetRoomIds]);
+
   const connect = useCallback(() => {
     if (!effectiveUrl) {
       setStatus(WS_CONNECTION_STATES.STANDBY);
@@ -416,6 +575,7 @@ export function useLiveSocket({
       socketRef.current = null;
     }
     activeSubscriptionsRef.current.clear();
+    activeRoomSubscriptionsRef.current.clear();
     setStatus(
       effectiveUrl
         ? WS_CONNECTION_STATES.DISCONNECTED
@@ -427,6 +587,8 @@ export function useLiveSocket({
     isMountedRef.current = true;
     const activeSubs = activeSubscriptionsRef.current;
     const replayingMatches = replayingMatchesRef.current;
+    const activeRoomSubs = activeRoomSubscriptionsRef.current;
+    const replayingRooms = replayingRoomsRef.current;
 
     if (!autoConnect || !effectiveUrl) {
       return () => {
@@ -452,6 +614,8 @@ export function useLiveSocket({
       }
       activeSubs.clear();
       replayingMatches.clear();
+      activeRoomSubs.clear();
+      replayingRooms.clear();
     };
   }, [autoConnect, clearTimers, effectiveUrl]);
 
@@ -469,11 +633,14 @@ export function useLiveSocket({
     isConnected: status === WS_CONNECTION_STATES.CONNECTED,
     lastMessage,
     lastSequenceByMatch,
+    lastSequenceByRoom,
     error,
     connect,
     disconnect,
     sendMessage: sendRaw,
     subscribeMatch,
     unsubscribeMatch,
+    joinRoom,
+    leaveRoom,
   };
 }
