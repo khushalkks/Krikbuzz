@@ -100,8 +100,71 @@ const ballSchema = new mongoose.Schema(
       ref: 'Player',
       default: null,
     },
+    commentary: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    nextStriker: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Player',
+      default: null,
+    },
+    nextNonStriker: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Player',
+      default: null,
+    },
+    idempotencyKey: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    isUndone: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    undoneAt: {
+      type: Date,
+      default: null,
+    },
+    undoneBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    undoReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'createdBy user reference is required'],
+    },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    toJSON: {
+      transform(_doc, ret) {
+        delete ret.__v;
+        return ret;
+      },
+    },
+  }
 );
+
+ballSchema.index({ match: 1, sequenceNumber: 1 }, { unique: true });
+ballSchema.index(
+  { match: 1, idempotencyKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { idempotencyKey: { $type: 'string' } },
+  }
+);
+ballSchema.index({ innings: 1, isUndone: 1, sequenceNumber: 1 });
+ballSchema.index({ innings: 1, inningsBallNumber: 1 });
 
 export const Ball = mongoose.models.Ball || mongoose.model('Ball', ballSchema);
