@@ -103,3 +103,71 @@ export function formatDismissalText(ball, playersById = {}) {
   }
 }
 
+export function validateAndComputeDelivery(input, legalBallsBefore = 0) {
+  const extraType = input.extraType || 'NONE';
+  if (!EXTRA_TYPES.includes(extraType)) {
+    throw new ApiError('Unsupported extraType', 400);
+  }
+
+  const batterRuns = Number(input.batterRuns ?? 0);
+  if (!VALID_BATTER_RUNS.has(batterRuns)) {
+    throw new ApiError(
+      'batterRuns must be one of 0, 1, 2, 3, 4, or 6',
+      400
+    );
+  }
+
+  if (String(input.striker) === String(input.nonStriker)) {
+    throw new ApiError('striker and nonStriker must be different players', 400);
+  }
+
+  let extras =
+    input.extras === undefined || input.extras === null
+      ? null
+      : Number(input.extras);
+
+  if (extraType === 'NONE') {
+    if (extras !== null && extras !== 0) {
+      throw new ApiError('extras must be 0 when extraType is NONE', 400);
+    }
+    extras = 0;
+  } else if (extraType === 'WIDE') {
+    if (batterRuns !== 0) {
+      throw new ApiError('batterRuns must be 0 on a WIDE delivery', 400);
+    }
+    extras = extras === null ? 1 : extras;
+    if (!Number.isInteger(extras) || extras < 1) {
+      throw new ApiError('WIDE delivery requires at least 1 extra run', 400);
+    }
+  } else if (extraType === 'NO_BALL') {
+    extras = extras === null ? 1 : extras;
+    if (!Number.isInteger(extras) || extras < 1) {
+      throw new ApiError('NO_BALL delivery requires at least 1 extra run', 400);
+    }
+  } else if (extraType === 'BYE' || extraType === 'LEG_BYE') {
+    if (batterRuns !== 0) {
+      throw new ApiError(
+        `batterRuns must be 0 on a ${extraType} delivery`,
+        400
+      );
+    }
+    extras = extras === null ? 1 : extras;
+    if (!Number.isInteger(extras) || extras < 1) {
+      throw new ApiError(
+        `${extraType} delivery requires at least 1 extra run`,
+        400
+      );
+    }
+  } else if (extraType === 'PENALTY') {
+    if (batterRuns !== 0) {
+      throw new ApiError('batterRuns must be 0 on a PENALTY event', 400);
+    }
+    extras = extras === null ? 5 : extras;
+    if (!Number.isInteger(extras) || extras < 1) {
+      throw new ApiError('PENALTY event requires at least 1 extra run', 400);
+    }
+  }
+
+
+  return { extraType, batterRuns, extras };
+}
