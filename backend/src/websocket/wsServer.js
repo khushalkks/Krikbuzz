@@ -309,7 +309,119 @@ export function attachWebSocketServer(
         return;
       }
 
-    } finally { state.bufferingMatches.delete(matchId); }
+      // 4. Stream replay batches in strict ascending sequence order
+      metrics.replaysStarted += 1;
+      sendJson(
+        ws,
+        buildServerEvent({
+          type: WS_SERVER_EVENT_TYPES.REPLAY_STARTED,
+          matchId,
+          sequenceNumber: lastSequenceNumber,
+          payload: {
+            fromSequence: lastSequenceNumber + 1,
+            toSequence: watermark,
+            totalEvents: expectedCount,
+          },
+        })
+      );
+
+      let cursor = lastSequenceNumber;
+      let replayedCount = 0;
+
+      while (cursor < watermark) {
+        const batch = await OutboxEvent.find({
+          matchId,
+          sequenceNumber: { $gt: cursor, $lte: watermark },
+        })
+          .sort({ sequenceNumber: 1 })
+          .limit(replayBatchSize);
+
+        if (!batch.length) break;
+
+        for (const evt of batch) {
+          if (evt.sequenceNumber !== cursor + 1) {
+            throw new Error(
+              `Sequence gap during replay for match ${matchId}: expected ${cursor + 1}, got ${evt.sequenceNumber}`
+            );
+          }
+          sendJson(
+            ws,
+            buildServerEvent({
+              type: evt.eventType,
+              eventId: evt.eventId,
+              matchId,
+              sequenceNumber: evt.sequenceNumber,
+              timestamp: evt.createdAt,
+              payload: evt.payload,
+            })
+          );
+          cursor = evt.sequenceNumber;
+          replayedCount += 1;
+        }
+      }
+
+      metrics.replaysCompleted += 1;
+      sendJson(
+        ws,
+        buildServerEvent({
+          type: WS_SERVER_EVENT_TYPES.REPLAY_COMPLETED,
+          matchId,
+          sequenceNumber: watermark,
+          payload: {
+            replayedCount,
+            watermarkSequence: watermark,
+          },
+        })
+      );
+
+      // 5. Deduplicate & drain buffered live events newer than watermark
+      const buffered = (state.bufferingMatches.get(matchId) || [])
+        .filter((e) => Number(e.sequenceNumber || 0) > watermark)
+        .sort((a, b) => Number(a.sequenceNumber || 0) - Number(b.sequenceNumber || 0));
+
+      state.bufferingMatches.delete(matchId);
+      for (const ev of buffered) {
+        sendJson(ws, ev);
+      }
+
+      sendJson(
+        ws,
+        buildServerEvent({
+          type: WS_SERVER_EVENT_TYPES.SUBSCRIBED,
+          matchId,
+          sequenceNumber: buffered.at(-1)?.sequenceNumber ?? watermark,
+          payload: {
+            mode: 'REPLAYED',
+            replayedCount,
+            watermarkSequence: watermark,
+          },
+        })
+      );
+    } catch (err) {
+      metrics.replayFailures += 1;
+      state.bufferingMatches.delete(matchId);
+      logWsEvent('error', 'subscribe_replay_failed', {
+        matchId,
+        error: err?.message,
+      });
+      // Safe snapshot fallback on transient replay error
+      try {
+        await sendSnapshotAndDrainBuffer(
+          ws,
+          matchId,
+          Number(match.nextSequenceNumber) || 0,
+          'REPLAY_RECOVERY_FALLBACK'
+        );
+      } catch {
+        sendError(
+          ws,
+          'REPLAY_FAILED',
+          'Unable to subscribe or replay match events',
+          matchId
+        );
+      }
+    }
   }
+
   return { wss, metrics, rooms };
 }
