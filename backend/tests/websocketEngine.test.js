@@ -733,4 +733,91 @@ describe('Phase 5 Real-Time WebSocket Engine, Outbox & Replay', () => {
     await customPublisher.stop();
   });
 
+  it('replays missed events on reconnect, falls back to snapshot on gaps, and avoids replay/live races', async () => {
+    // Admin records 2 deliveries cleanly
+    for (const runs of [1, 4]) {
+      await request(app)
+        .post(`/api/admin/matches/${match1Id}/innings/${innings1Id}/balls`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ striker: kohliId, nonStriker: rohitId, bowler: cumminsId, batterRuns: runs });
+    }
+    await waitForCondition(() =>
+      Array.from(stores.outbox.values()).every((e) => e.status === 'PUBLISHED')
+    );
+
+    // Client reconnects with lastSequenceNumber = 1 -> receives REPLAY_STARTED, seq 2, REPLAY_COMPLETED
+    const reconnectClient = await connectWsClient(handle.port);
+    openClients.push(reconnectClient.ws);
+    reconnectClient.ws.send(
+      JSON.stringify({
+        type: 'SUBSCRIBE_MATCH',
+        matchId: match1Id,
+        lastSequenceNumber: 1,
+      })
+    );
+    await waitForCondition(() =>
+      reconnectClient.messages.some((m) => m.type === 'SUBSCRIBED')
+    );
+    const replayedBalls = reconnectClient.messages.filter(
+      (m) => m.type === 'BALL_RECORDED'
+    );
+    expect(replayedBalls.map((b) => b.sequenceNumber)).toEqual([2]);
+    expect(
+      reconnectClient.messages.some((m) => m.type === 'REPLAY_STARTED')
+    ).toBe(true);
+    expect(
+      reconnectClient.messages.some((m) => m.type === 'REPLAY_COMPLETED')
+    ).toBe(true);
+
+    // Simulate race: delay Outbox replay lookup while recording ball #3 right in the middle!
+    matchLookupDelayMs = 60;
+    const raceClient = await connectWsClient(handle.port);
+    openClients.push(raceClient.ws);
+    raceClient.ws.send(
+      JSON.stringify({
+        type: 'SUBSCRIBE_MATCH',
+        matchId: match1Id,
+        lastSequenceNumber: 1,
+      })
+    );
+
+    await new Promise((r) => setTimeout(r, 20));
+    await request(app)
+      .post(`/api/admin/matches/${match1Id}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ striker: kohliId, nonStriker: rohitId, bowler: cumminsId, batterRuns: 6 });
+
+    await waitForCondition(
+      () =>
+        raceClient.messages.filter((m) => m.type === 'BALL_RECORDED').length === 2
+    );
+    expect(
+      raceClient.messages
+        .filter((m) => m.type === 'BALL_RECORDED')
+        .map((m) => m.sequenceNumber)
+    ).toEqual([2, 3]);
+
+    // Simulate sequence gap (delete seq 2 from outbox) -> requesting from 1 falls back to MATCH_SNAPSHOT cleanly
+    matchLookupDelayMs = 0;
+    const seq2Entry = Array.from(stores.outbox.values()).find(
+      (e) => e.sequenceNumber === 2
+    );
+    stores.outbox.delete(seq2Entry._id);
+
+    const gapClient = await connectWsClient(handle.port);
+    openClients.push(gapClient.ws);
+    gapClient.ws.send(
+      JSON.stringify({
+        type: 'SUBSCRIBE_MATCH',
+        matchId: match1Id,
+        lastSequenceNumber: 1,
+      })
+    );
+    await waitForCondition(() =>
+      gapClient.messages.some((m) => m.type === 'MATCH_SNAPSHOT')
+    );
+    const snapshot = gapClient.messages.find((m) => m.type === 'MATCH_SNAPSHOT');
+    expect(snapshot.sequenceNumber).toBe(3);
+    expect(snapshot.payload.snapshotReason).toBe('HISTORY_UNAVAILABLE');
+  });
 });
