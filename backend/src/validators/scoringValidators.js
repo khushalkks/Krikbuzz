@@ -27,3 +27,21 @@ export const submitBallSchema = z.object({
   idempotencyKey: z.string().trim().min(1).max(128).optional(),
 });
 
+export const undoBallSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(3, 'Undo reason must be at least 3 characters')
+    .max(300)
+    .default('Scorer undo last delivery'),
+});
+
+export const ballListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(24),
+  includeUndone: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+  order: z.enum(['asc', 'desc']).default('desc'),
+});
