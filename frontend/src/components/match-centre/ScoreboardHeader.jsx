@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { MapPin, Target } from 'lucide-react';
+import { MapPin, Target, Trophy } from 'lucide-react';
 import { ROUTES } from '../../constants/routes';
 import { DESIGN_TOKENS } from '../../styles/designTokens';
 import { Badge } from '../common/Badge';
@@ -170,10 +170,32 @@ export function ScoreboardHeader({ match, socketStatus = 'standby' }) {
               Ball-by-ball timeline will populate once deliveries are scored.
             </p>
           )}
-          <Button to={ROUTES.PREDICTIONS} variant="secondary" size="sm">
-            <Target className="h-3.5 w-3.5" aria-hidden="true" />
-            Predict Next Over
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              to={
+                match?.id && /^[a-fA-F0-9]{24}$/.test(String(match.id))
+                  ? `${ROUTES.PREDICTIONS}?matchId=${encodeURIComponent(match.id)}`
+                  : ROUTES.PREDICTIONS
+              }
+              variant="secondary"
+              size="sm"
+            >
+              <Target className="h-3.5 w-3.5" aria-hidden="true" />
+              Predict Next Over
+            </Button>
+            <Button
+              to={
+                match?.id && /^[a-fA-F0-9]{24}$/.test(String(match.id))
+                  ? `${ROUTES.LEADERBOARD}?matchId=${encodeURIComponent(match.id)}`
+                  : ROUTES.LEADERBOARD
+              }
+              variant="outline"
+              size="sm"
+            >
+              <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+              Match Standings
+            </Button>
+          </div>
         </Card>
       </div>
     </motion.section>
