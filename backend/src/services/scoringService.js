@@ -502,3 +502,107 @@ export async function undoLastDelivery({ matchId, inningsId, reason, user }) {
   });
 }
 
+function buildInningsSummaryPayload(innings) {
+  return {
+    _id: innings._id,
+    match: innings.match,
+    inningsNumber: innings.inningsNumber,
+    battingTeam: innings.battingTeam,
+    bowlingTeam: innings.bowlingTeam,
+    totalRuns: innings.totalRuns || 0,
+    wickets: innings.wickets || 0,
+    legalBalls: innings.legalBalls || 0,
+    overs: formatOversFromLegalBalls(innings.legalBalls || 0),
+    oversDecimal: toNumericOvers(innings.legalBalls || 0),
+    runRate: calculateRunRate(innings.totalRuns || 0, innings.legalBalls || 0),
+    extras: innings.extras || 0,
+    extrasBreakdown: {
+      wides: innings.extrasBreakdown?.wides || 0,
+      noBalls: innings.extrasBreakdown?.noBalls || 0,
+      byes: innings.extrasBreakdown?.byes || 0,
+      legByes: innings.extrasBreakdown?.legByes || 0,
+      penalty: innings.extrasBreakdown?.penalty || 0,
+    },
+    partnership: {
+      runs: innings.partnershipRuns || 0,
+      balls: innings.partnershipBalls || 0,
+    },
+    currentStriker: innings.currentStriker || null,
+    currentNonStriker: innings.currentNonStriker || null,
+    currentBowler: innings.currentBowler || null,
+    lastSequenceNumber: innings.lastSequenceNumber || 0,
+    inningsStatus: innings.inningsStatus,
+  };
+}
+
+async function verifyMatchAndInnings(matchId, inningsId) {
+  assertValidObjectId(matchId, 'matchId');
+  assertValidObjectId(inningsId, 'inningsId');
+
+  const [match, innings] = await Promise.all([
+    Match.findById(matchId)
+      .populate('teamA', TEAM_POPULATE_FIELDS)
+      .populate('teamB', TEAM_POPULATE_FIELDS),
+    Innings.findById(inningsId)
+      .populate('battingTeam', TEAM_POPULATE_FIELDS)
+      .populate('bowlingTeam', TEAM_POPULATE_FIELDS)
+      .populate('currentStriker', PLAYER_POPULATE_FIELDS)
+      .populate('currentNonStriker', PLAYER_POPULATE_FIELDS)
+      .populate('currentBowler', PLAYER_POPULATE_FIELDS),
+  ]);
+
+  if (!match) {
+    throw new ApiError('Match not found', HTTP_STATUS.NOT_FOUND);
+  }
+  if (!innings) {
+    throw new ApiError('Innings not found', HTTP_STATUS.NOT_FOUND);
+  }
+  if (String(innings.match) !== String(matchId)) {
+    throw new ApiError(
+      'Innings does not belong to the specified match',
+      HTTP_STATUS.BAD_REQUEST
+    );
+  }
+
+  return { match, innings };
+}
+
+export async function listInningsBalls({ matchId, inningsId, query }) {
+  await verifyMatchAndInnings(matchId, inningsId);
+
+  const page = Number(query?.page) || 1;
+  const limit = Number(query?.limit) || 24;
+  const order = query?.order === 'asc' ? 1 : -1;
+  const filter = {
+    match: matchId,
+    innings: inningsId,
+    ...(query?.includeUndone ? {} : { isUndone: { $ne: true } }),
+  };
+
+  const total = await Ball.countDocuments(filter);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const skip = (page - 1) * limit;
+
+  const balls = await Ball.find(filter)
+    .populate('striker', PLAYER_POPULATE_FIELDS)
+    .populate('nonStriker', PLAYER_POPULATE_FIELDS)
+    .populate('bowler', PLAYER_POPULATE_FIELDS)
+    .populate('dismissedPlayer', PLAYER_POPULATE_FIELDS)
+    .populate('fielder', PLAYER_POPULATE_FIELDS)
+    .sort({ sequenceNumber: order })
+    .skip(skip)
+    .limit(limit);
+
+  return {
+    balls,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1,
+    },
+  };
+}
+
