@@ -284,3 +284,38 @@ export function validateAndComputeDelivery(input, legalBallsBefore = 0) {
   };
 }
 
+export function buildDefaultCommentary(delivery, playersById = {}) {
+  const bowlerName =
+    playersById[String(delivery.bowler)]?.shortName ||
+    playersById[String(delivery.bowler)]?.fullName ||
+    'Bowler';
+  const strikerName =
+    playersById[String(delivery.striker)]?.shortName ||
+    playersById[String(delivery.striker)]?.fullName ||
+    'Batter';
+  const base = `${bowlerName} to ${strikerName}`;
+
+  if (delivery.isWicket) {
+    return `${base}, OUT! ${formatDismissalText(delivery, playersById)}.`;
+  }
+  if (delivery.extraType === 'WIDE') {
+    return `${base}, ${delivery.extras} wide${delivery.extras > 1 ? 's' : ''}.`;
+  }
+  if (delivery.extraType === 'NO_BALL') {
+    return `${base}, NO BALL! ${delivery.totalRuns} run${delivery.totalRuns === 1 ? '' : 's'} added.`;
+  }
+  if (delivery.extraType === 'BYE') {
+    return `${base}, ${delivery.extras} bye${delivery.extras > 1 ? 's' : ''}.`;
+  }
+  if (delivery.extraType === 'LEG_BYE') {
+    return `${base}, ${delivery.extras} leg bye${delivery.extras > 1 ? 's' : ''}.`;
+  }
+  if (delivery.extraType === 'PENALTY') {
+    return `${delivery.extras} penalty run${delivery.extras > 1 ? 's' : ''} awarded.`;
+  }
+  if (delivery.batterRuns === 0) return `${base}, no run.`;
+  if (delivery.batterRuns === 4) return `${base}, FOUR!`;
+  if (delivery.batterRuns === 6) return `${base}, SIX!`;
+  return `${base}, ${delivery.batterRuns} run${delivery.batterRuns === 1 ? '' : 's'}.`;
+}
+
