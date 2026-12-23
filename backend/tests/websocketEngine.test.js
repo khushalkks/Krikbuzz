@@ -668,4 +668,69 @@ describe('Phase 5 Real-Time WebSocket Engine, Outbox & Replay', () => {
     await waitForCondition(() => handle.wsEngine.metrics.connectedClients === 2);
   });
 
+  it('publishes only after DB commit, retries failed outbox writes preserving order, and handles duplicates', async () => {
+    const c1 = await connectWsClient(handle.port);
+    openClients.push(c1.ws);
+    c1.ws.send(JSON.stringify({ type: 'SUBSCRIBE_MATCH', matchId: match1Id }));
+    await waitForCondition(() => c1.messages.some((m) => m.type === 'SUBSCRIBED'));
+
+    // Rolled-back transaction MUST NOT emit any WebSocket event
+    failNextAuditInsert = true;
+    const failed = await request(app)
+      .post(`/api/admin/matches/${match1Id}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ striker: kohliId, nonStriker: rohitId, bowler: cumminsId, batterRuns: 4 });
+    expect(failed.status).toBe(500);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(c1.messages.some((m) => m.type === 'BALL_RECORDED')).toBe(false);
+    expect(stores.outbox.size).toBe(0);
+
+    // Outbox retry & strict per-match ordering unit verification
+    const emitted = [];
+    let failFirst = true;
+    const customPublisher = createOutboxPublisher({
+      publishEventFn: async (env) => {
+        if (failFirst && env.sequenceNumber === 1) {
+          failFirst = false;
+          throw new Error('Transient fan-out failure');
+        }
+        emitted.push(env.sequenceNumber);
+      },
+    });
+
+    const ev1 = makeDoc(stores.outbox, {
+      eventId: 'evt-1',
+      matchId: match1Id,
+      sequenceNumber: 1,
+      eventType: 'BALL_RECORDED',
+      payload: { runs: 1 },
+      status: 'PENDING',
+      retryCount: 0,
+    });
+    const ev2 = makeDoc(stores.outbox, {
+      eventId: 'evt-2',
+      matchId: match1Id,
+      sequenceNumber: 2,
+      eventType: 'BALL_RECORDED',
+      payload: { runs: 4 },
+      status: 'PENDING',
+      retryCount: 0,
+    });
+    await Promise.all([ev1.save(), ev2.save()]);
+
+    // First pass: seq 1 fails, MUST block seq 2 from jumping ahead
+    await customPublisher.processOnce();
+    expect(emitted).toEqual([]);
+    expect(stores.outbox.get(ev1._id).retryCount).toBe(1);
+    expect(stores.outbox.get(ev1._id).status).toBe('PENDING');
+    expect(stores.outbox.get(ev2._id).status).toBe('PENDING');
+
+    // Retry pass: publishes seq 1 then seq 2 in exact order, and deduplicates subsequent sweep
+    await customPublisher.processOnce();
+    expect(emitted).toEqual([1, 2]);
+    await customPublisher.processOnce();
+    expect(emitted).toEqual([1, 2]);
+    await customPublisher.stop();
+  });
+
 });
