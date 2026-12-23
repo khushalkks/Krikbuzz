@@ -9,6 +9,7 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
+    "seed:matches": "node src/scripts/seedMatches.js",
     "test": "vitest run"
   },
   "dependencies": {
