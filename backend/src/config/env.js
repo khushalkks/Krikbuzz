@@ -3,6 +3,18 @@ import { z } from 'zod';
 
 dotenv.config();
 
+const booleanFlag = (defaultValue) =>
+  z
+    .preprocess((val) => {
+      if (val === undefined || val === null || val === '') return defaultValue;
+      if (typeof val === 'boolean') return val;
+      const lower = String(val).trim().toLowerCase();
+      if (['true', '1', 'yes', 'on'].includes(lower)) return true;
+      if (['false', '0', 'no', 'off'].includes(lower)) return false;
+      return val;
+    }, z.boolean())
+    .default(defaultValue);
+
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(5000),
   NODE_ENV: z
@@ -12,8 +24,16 @@ const envSchema = z.object({
   JWT_SECRET: z.string().optional().default(''),
   JWT_EXPIRES_IN: z.string().default('7d'),
   CLIENT_URL: z.string().default('http://localhost:5173'),
-  GEMINI_API_KEY: z.string().optional().default(''),
   WS_PATH: z.string().default('/ws'),
+  GEMINI_API_KEY: z.string().optional().default(''),
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-2.5-flash'),
+  AI_ENABLED: booleanFlag(true),
+  AI_COMMENTARY_ENABLED: booleanFlag(true),
+  AI_ANALYSIS_ENABLED: booleanFlag(true),
+  AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
+  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(50).max(4096).default(500),
+  AI_CACHE_TTL_SECONDS: z.coerce.number().int().min(5).max(86400).default(300),
+  AI_MAX_QUESTIONS_PER_MINUTE: z.coerce.number().int().min(1).max(120).default(10),
 });
 
 export function loadEnv(rawEnv = process.env) {
@@ -33,10 +53,18 @@ export function loadEnv(rawEnv = process.env) {
     jwtSecret: parsed.data.JWT_SECRET.trim(),
     jwtExpiresIn: parsed.data.JWT_EXPIRES_IN,
     clientUrl: parsed.data.CLIENT_URL,
-    geminiApiKey: parsed.data.GEMINI_API_KEY.trim(),
     wsPath: parsed.data.WS_PATH.startsWith('/')
       ? parsed.data.WS_PATH
       : `/${parsed.data.WS_PATH}`,
+    geminiApiKey: parsed.data.GEMINI_API_KEY.trim(),
+    geminiModel: parsed.data.GEMINI_MODEL.trim(),
+    aiEnabled: parsed.data.AI_ENABLED,
+    aiCommentaryEnabled: parsed.data.AI_COMMENTARY_ENABLED,
+    aiAnalysisEnabled: parsed.data.AI_ANALYSIS_ENABLED,
+    aiRequestTimeoutMs: parsed.data.AI_REQUEST_TIMEOUT_MS,
+    aiMaxOutputTokens: parsed.data.AI_MAX_OUTPUT_TOKENS,
+    aiCacheTtlSeconds: parsed.data.AI_CACHE_TTL_SECONDS,
+    aiMaxQuestionsPerMinute: parsed.data.AI_MAX_QUESTIONS_PER_MINUTE,
   });
 }
 
