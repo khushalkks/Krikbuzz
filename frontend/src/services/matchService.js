@@ -846,3 +846,68 @@ export function applyLiveEventToMatchCentre(prevData, event) {
 /**
  * Applies a WebSocket match event onto a compact match card (Home Hero & Live Hub).
  */
+export function applyLiveEventToMatchCard(matchCard, event) {
+  if (!matchCard || !event || String(matchCard.id) !== String(event.matchId)) {
+    return matchCard;
+  }
+
+  if (event.type === 'MATCH_SNAPSHOT' && event.payload?.match) {
+    return adaptBackendMatchToCard(
+      event.payload.match,
+      event.payload.innings || []
+    );
+  }
+
+  const summary =
+    event.payload?.summary || event.payload?.innings || null;
+  const scorecard = event.payload?.scorecard || null;
+
+  if (
+    (event.type === 'BALL_RECORDED' ||
+      event.type === 'BALL_UNDONE' ||
+      event.type === 'BALL_CORRECTED' ||
+      event.type === 'SCORE_UPDATED' ||
+      event.type === 'INNINGS_STARTED' ||
+      event.type === 'INNINGS_COMPLETED') &&
+    summary
+  ) {
+    const battingId = String(
+      summary.battingTeam?._id || summary.battingTeam || ''
+    );
+    const updateTeam = (team) => {
+      const isBatting =
+        (battingId && team.id === battingId) ||
+        (team.name &&
+          summary.battingTeam?.name &&
+          team.name === summary.battingTeam.name);
+      if (!isBatting) return { ...team, isBatting: false };
+      return {
+        ...team,
+        isBatting: true,
+        score: `${summary.totalRuns}/${summary.wickets}`,
+        overs: scorecard?.overs || summary.overs,
+      };
+    };
+
+    return {
+      ...matchCard,
+      currentOver: scorecard?.overs || summary.overs || matchCard.currentOver,
+      runRate: scorecard?.runRate || summary.runRate || matchCard.runRate,
+      homeTeam: updateTeam(matchCard.homeTeam),
+      awayTeam: updateTeam(matchCard.awayTeam),
+      statusNote: `${summary.battingTeam?.shortName || 'Batting'}: ${summary.totalRuns}/${summary.wickets} (${scorecard?.overs || summary.overs} ov)`,
+      equation: `${summary.battingTeam?.shortName || 'Batting'}: ${summary.totalRuns}/${summary.wickets} (${scorecard?.overs || summary.overs} ov)`,
+    };
+  }
+
+  if (event.type === 'MATCH_STATUS_CHANGED') {
+    return {
+      ...matchCard,
+      status: event.payload?.status || matchCard.status,
+      statusNote: event.payload?.resultDescription || matchCard.statusNote,
+      equation: event.payload?.resultDescription || matchCard.equation,
+    };
+  }
+
+  return matchCard;
+}
