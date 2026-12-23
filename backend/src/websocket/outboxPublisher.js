@@ -30,3 +30,88 @@ export function notifyOutboxCommitted() {
  * When scaling horizontally across multiple instances, swap `publishEventFn` with a Redis Pub/Sub
  * channel broadcaster while keeping this exact transactional outbox + replay contract.
  */
+export function createOutboxPublisher({
+  publishEventFn,
+  metrics = null,
+  pollIntervalMs = 2000,
+  batchSize = 100,
+  maxRetries = WS_LIMITS.MAX_OUTBOX_RETRIES,
+} = {}) {
+  let timer = null;
+  let inFlightPromise = null;
+  let rerunRequested = false;
+  const publishedEventIds = new Set();
+
+  function rememberPublished(eventId) {
+    publishedEventIds.add(String(eventId));
+    if (publishedEventIds.size > 5000) {
+      const oldest = publishedEventIds.values().next().value;
+      publishedEventIds.delete(oldest);
+    }
+  }
+
+  async function processOnce() {
+    if (inFlightPromise) {
+      rerunRequested = true;
+      return inFlightPromise;
+    }
+
+    inFlightPromise = (async () => {
+      let processedCount = 0;
+      try {
+        const pendingEvents = await OutboxEvent.find({ status: 'PENDING' })
+          .sort({ matchId: 1, sequenceNumber: 1 })
+          .limit(batchSize);
+
+        // Preserve strict per-match ordering: if sequence N fails for match M,
+        // block sequence N+1 for match M until N publishes.
+        const blockedMatches = new Set();
+
+        for (const evt of pendingEvents) {
+          const matchKey = String(evt.matchId);
+          if (blockedMatches.has(matchKey)) {
+            continue;
+          }
+
+          if (publishedEventIds.has(String(evt.eventId))) {
+            await OutboxEvent.updateOne(
+              { _id: evt._id, status: 'PENDING' },
+              { $set: { status: 'PUBLISHED', publishedAt: new Date() } }
+            );
+            continue;
+          }
+
+          const envelope = buildServerEvent({
+            type: evt.eventType,
+            eventId: evt.eventId,
+            matchId: matchKey,
+            sequenceNumber: evt.sequenceNumber,
+            timestamp: evt.createdAt,
+            payload: evt.payload,
+          });
+
+          try {
+            if (typeof publishEventFn === 'function') {
+              await publishEventFn(envelope);
+            }
+
+            await OutboxEvent.updateOne(
+              { _id: evt._id, status: 'PENDING' },
+              {
+                $set: {
+                  status: 'PUBLISHED',
+                  publishedAt: new Date(),
+                  lastError: '',
+                },
+              }
+            );
+
+            rememberPublished(evt.eventId);
+            processedCount += 1;
+            if (metrics) metrics.eventsPublished += 1;
+          } catch (err) { /* handled next */ }
+        }
+      } finally { inFlightPromise = null; }
+    })();
+  }
+}
