@@ -149,4 +149,52 @@ describe('scoringEngine cricket rules and scorecard calculation', () => {
     ).toThrow(/batterRuns must be 0/);
   });
 
+  it('enforces dismissal compatibility and bowler wicket credit rules', () => {
+    const bowled = validateAndComputeDelivery({
+      striker: STRIKER,
+      nonStriker: NON_STRIKER,
+      bowler: BOWLER,
+      isWicket: true,
+      wicketType: 'BOWLED',
+    });
+    expect(bowled.creditsBowler).toBe(true);
+    expect(bowled.countsAsTeamWicket).toBe(true);
+    expect(bowled.nextStriker).toBeNull();
+
+    const noBallRunOut = validateAndComputeDelivery({
+      striker: STRIKER,
+      nonStriker: NON_STRIKER,
+      bowler: BOWLER,
+      extraType: 'NO_BALL',
+      batterRuns: 1,
+      isWicket: true,
+      wicketType: 'RUN_OUT',
+      dismissedPlayer: NON_STRIKER,
+      fielder: FIELDER,
+    });
+    expect(noBallRunOut.creditsBowler).toBe(false);
+    expect(noBallRunOut.countsAsTeamWicket).toBe(true);
+
+    expect(() =>
+      validateAndComputeDelivery({
+        striker: STRIKER,
+        nonStriker: NON_STRIKER,
+        bowler: BOWLER,
+        extraType: 'NO_BALL',
+        isWicket: true,
+        wicketType: 'CAUGHT',
+      })
+    ).toThrow(/CAUGHT cannot occur on a NO_BALL/);
+
+    const retiredHurt = validateAndComputeDelivery({
+      striker: STRIKER,
+      nonStriker: NON_STRIKER,
+      bowler: BOWLER,
+      isWicket: true,
+      wicketType: 'RETIRED_HURT',
+    });
+    expect(retiredHurt.creditsBowler).toBe(false);
+    expect(retiredHurt.countsAsTeamWicket).toBe(false);
+  });
+
 });
