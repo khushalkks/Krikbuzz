@@ -234,5 +234,82 @@ export function attachWebSocketServer(
     );
   }
 
+  async function handleSubscribeMatch(ws, { matchId, lastSequenceNumber }) {
+    const state = clientStates.get(ws);
+    if (!state) return;
+
+    const match = await Match.findById(matchId);
+    if (!match) {
+      sendError(ws, 'MATCH_NOT_FOUND', `Match not found: ${matchId}`, matchId);
+      return;
+    }
+
+    // 1. Register client & install live buffer BEFORE querying replay/watermark
+    state.bufferingMatches.set(matchId, []);
+    addSocketToRoom(ws, matchId);
+
+    try {
+      // 2. Capture committed sequence watermark
+      const latestOutbox = await OutboxEvent.findOne({ matchId })
+        .sort({ sequenceNumber: -1 });
+      const watermark = Math.max(
+        Number(match.nextSequenceNumber) || 0,
+        Number(latestOutbox?.sequenceNumber) || 0
+      );
+
+      if (lastSequenceNumber === undefined || lastSequenceNumber === null) {
+        await sendSnapshotAndDrainBuffer(ws, matchId, watermark, 'INITIAL_SUBSCRIPTION');
+        return;
+      }
+
+      if (lastSequenceNumber > watermark) {
+        await sendSnapshotAndDrainBuffer(ws, matchId, watermark, 'CLIENT_SEQUENCE_AHEAD');
+        return;
+      }
+
+      if (lastSequenceNumber === watermark) {
+        const buffered = (state.bufferingMatches.get(matchId) || [])
+          .filter((e) => Number(e.sequenceNumber || 0) > watermark)
+          .sort((a, b) => Number(a.sequenceNumber || 0) - Number(b.sequenceNumber || 0));
+        state.bufferingMatches.delete(matchId);
+        for (const ev of buffered) {
+          sendJson(ws, ev);
+        }
+        sendJson(
+          ws,
+          buildServerEvent({
+            type: WS_SERVER_EVENT_TYPES.SUBSCRIBED,
+            matchId,
+            sequenceNumber: buffered.at(-1)?.sequenceNumber ?? watermark,
+            payload: { mode: 'UP_TO_DATE', watermarkSequence: watermark },
+          })
+        );
+        return;
+      }
+
+      // 3. Verify continuous replay history exists before streaming replay
+      const missedCount = await OutboxEvent.countDocuments({
+        matchId,
+        sequenceNumber: { $gt: lastSequenceNumber, $lte: watermark },
+      });
+
+      const firstMissed = await OutboxEvent.findOne({
+        matchId,
+        sequenceNumber: { $gt: lastSequenceNumber, $lte: watermark },
+      }).sort({ sequenceNumber: 1 });
+
+      const expectedCount = watermark - lastSequenceNumber;
+      if (
+        !firstMissed ||
+        firstMissed.sequenceNumber !== lastSequenceNumber + 1 ||
+        missedCount < expectedCount
+      ) {
+        // History incomplete or pruned -> fall back cleanly to fresh snapshot (never silently skip gaps)
+        await sendSnapshotAndDrainBuffer(ws, matchId, watermark, 'HISTORY_UNAVAILABLE');
+        return;
+      }
+
+    } finally { state.bufferingMatches.delete(matchId); }
+  }
   return { wss, metrics, rooms };
 }
