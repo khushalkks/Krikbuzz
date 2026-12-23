@@ -74,3 +74,53 @@ async function buildMatchSnapshotPayload(matchId) {
   };
 }
 
+export function attachWebSocketServer(
+  httpServer,
+  {
+    wsPath = env.wsPath,
+    clientUrl = env.clientUrl,
+    maxConnections = WS_LIMITS.MAX_CONNECTIONS,
+    maxPayloadBytes = WS_LIMITS.MAX_PAYLOAD_BYTES,
+    heartbeatIntervalMs = WS_LIMITS.HEARTBEAT_INTERVAL_MS,
+    replayBatchSize = WS_LIMITS.REPLAY_BATCH_SIZE,
+    pollIntervalMs = 1500,
+    startPublisher = true,
+  } = {}
+) {
+  const allowedOrigins = parseAllowedOrigins(clientUrl);
+  const metrics = createWsMetrics();
+  const rooms = new Map(); // matchId -> Set<WebSocket>
+  const clientStates = new Map(); // WebSocket -> { auth, subscribedMatches, bufferingMatches, sentEventIds, isAlive }
+
+  metrics.activeRoomCounts = () => {
+    const counts = {};
+    for (const [mId, set] of rooms.entries()) {
+      counts[mId] = set.size;
+    }
+    return counts;
+  };
+
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: maxPayloadBytes,
+  });
+
+  function sendJson(ws, envelope) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    const state = clientStates.get(ws);
+    if (state && envelope.eventId) {
+      if (state.sentEventIds.has(envelope.eventId)) {
+        return false;
+      }
+      state.sentEventIds.add(envelope.eventId);
+      if (state.sentEventIds.size > 2000) {
+        const oldest = state.sentEventIds.values().next().value;
+        state.sentEventIds.delete(oldest);
+      }
+    }
+    ws.send(JSON.stringify(envelope));
+    return true;
+  }
+
+  return { wss, metrics, rooms };
+}
