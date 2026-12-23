@@ -5,6 +5,7 @@ import {
   logoutStatelessUser,
   registerUser,
 } from '../services/authService.js';
+import { issueWsTicket } from '../services/wsTicketService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const register = asyncHandler(async (req, res) => {
@@ -53,3 +54,11 @@ export function adminStatusCheck(req, res) {
     },
   });
 }
+
+export const createWsTicket = asyncHandler(async (req, res) => {
+  const ticketData = await issueWsTicket(req.user);
+  res.status(HTTP_STATUS.CREATED).json({
+    success: true,
+    ...ticketData,
+  });
+});
