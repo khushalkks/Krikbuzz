@@ -517,6 +517,67 @@ export function calculateInningsScorecard({
     }
   }
 
+  const battingStats = Array.from(batterMap.values()).map((batter) => ({
+    ...batter,
+    strikeRate: calculateStrikeRate(batter.runs, batter.balls),
+  }));
 
-  return { totalRuns, wickets, legalBalls, extras, extrasBreakdown };
+  const bowlingStats = Array.from(bowlerMap.values()).map((bowler) => ({
+    ...bowler,
+    overs: formatOversFromLegalBalls(bowler.legalBalls),
+    oversDecimal: toNumericOvers(bowler.legalBalls),
+    economy: calculateEconomy(bowler.runs, bowler.legalBalls),
+  }));
+
+  const lastBall = activeBalls.at(-1) || null;
+  const currentStriker = lastBall
+    ? lastBall.nextStriker
+      ? String(lastBall.nextStriker)
+      : null
+    : innings?.currentStriker
+      ? String(innings.currentStriker)
+      : null;
+  const currentNonStriker = lastBall
+    ? lastBall.nextNonStriker
+      ? String(lastBall.nextNonStriker)
+      : null
+    : innings?.currentNonStriker
+      ? String(innings.currentNonStriker)
+      : null;
+  const currentBowler = lastBall
+    ? String(lastBall.bowler)
+    : innings?.currentBowler
+      ? String(innings.currentBowler)
+      : null;
+
+  return {
+    totalRuns,
+    wickets,
+    legalBalls,
+    overs: formatOversFromLegalBalls(legalBalls),
+    oversDecimal: toNumericOvers(legalBalls),
+    runRate: calculateRunRate(totalRuns, legalBalls),
+    extras,
+    extrasBreakdown,
+    battingStats,
+    batterStats: battingStats,
+    bowlingStats,
+    bowlerStats: bowlingStats,
+    fallOfWickets,
+    partnership: {
+      runs: partnershipRuns,
+      balls: partnershipBalls,
+    },
+    currentCrease: {
+      striker: currentStriker ? batterMap.get(currentStriker) || { playerId: currentStriker } : null,
+      nonStriker: currentNonStriker
+        ? batterMap.get(currentNonStriker) || { playerId: currentNonStriker }
+        : null,
+      bowler: currentBowler ? bowlerMap.get(currentBowler) || { playerId: currentBowler } : null,
+    },
+    overProgression: Array.from(overMap.values()).sort(
+      (a, b) => a.overNumber - b.overNumber
+    ),
+    lastSequenceNumber,
+  };
 }
