@@ -184,4 +184,101 @@ describe('useLiveSocket hook & live recovery', () => {
     expect(ws2.closeCalls).toHaveLength(1);
   });
 
+  it('applies MATCH_SNAPSHOT and BALL_RECORDED payloads directly onto Match Centre UI state', () => {
+    const baseState = applyLiveEventToMatchCentre(null, {
+      type: 'MATCH_SNAPSHOT',
+      sequenceNumber: 0,
+      payload: {
+        match: {
+          _id: 'm1',
+          title: 'IND vs AUS',
+          shortTitle: 'IND vs AUS',
+          format: 'T20',
+          status: 'LIVE',
+          venue: 'MCG',
+          startTime: new Date().toISOString(),
+          teamA: { _id: 't1', name: 'India', shortName: 'IND' },
+          teamB: { _id: 't2', name: 'Australia', shortName: 'AUS' },
+        },
+        innings: [
+          {
+            _id: 'inn1',
+            inningsNumber: 1,
+            battingTeam: { _id: 't1', name: 'India', shortName: 'IND' },
+            bowlingTeam: { _id: 't2', name: 'Australia', shortName: 'AUS' },
+            totalRuns: 10,
+            wickets: 0,
+            overs: '1.0',
+            runRate: '10.00',
+            extras: 0,
+            inningsStatus: 'IN_PROGRESS',
+          },
+        ],
+        activeInningsId: 'inn1',
+        activeScorecard: {
+          totalRuns: 10,
+          wickets: 0,
+          overs: '1.0',
+          runRate: '10.00',
+          batterStats: [],
+          bowlingStats: [],
+          currentCrease: {},
+        },
+        recentBalls: [],
+      },
+    });
+
+    expect(baseState.match.homeTeam.score).toBe('10/0');
+
+    const afterSix = applyLiveEventToMatchCentre(baseState, {
+      type: 'BALL_RECORDED',
+      sequenceNumber: 1,
+      payload: {
+        ball: {
+          _id: 'b1',
+          sequenceNumber: 1,
+          overNumber: 1,
+          deliveryNumber: 1,
+          batterRuns: 6,
+          extras: 0,
+          extraType: 'NONE',
+          isWicket: false,
+          striker: { shortName: 'V Kohli' },
+          bowler: { shortName: 'P Cummins' },
+          commentary: 'P Cummins to V Kohli, SIX!',
+        },
+        summary: {
+          _id: 'inn1',
+          battingTeam: { _id: 't1', name: 'India', shortName: 'IND' },
+          totalRuns: 16,
+          wickets: 0,
+          overs: '1.1',
+          runRate: '13.71',
+          extras: 0,
+          inningsStatus: 'IN_PROGRESS',
+        },
+        scorecard: {
+          totalRuns: 16,
+          wickets: 0,
+          overs: '1.1',
+          runRate: '13.71',
+          batterStats: [
+            { playerId: 'p1', name: 'Virat Kohli', dismissalText: 'not out', runs: 16, balls: 7, fours: 1, sixes: 1, strikeRate: 228.57 },
+          ],
+          bowlingStats: [
+            { playerId: 'p9', name: 'Pat Cummins', overs: '1.1', maidens: 0, runs: 16, wickets: 0, economy: 13.71 },
+          ],
+          currentCrease: {
+            striker: { playerId: 'p1', shortName: 'V Kohli', runs: 16, balls: 7, fours: 1, sixes: 1 },
+            bowler: { playerId: 'p9', shortName: 'P Cummins', overs: '1.1', maidens: 0, runs: 16, wickets: 0, economy: 13.71 },
+          },
+          overProgression: [{ overNumber: 2, overLabel: 'Ov 2', runs: 6, cumulativeRuns: 16 }],
+        },
+      },
+    });
+
+    expect(afterSix.match.homeTeam.score).toBe('16/0');
+    expect(afterSix.match.recentBalls).toEqual(['6']);
+    expect(afterSix.details.commentary[0].text).toBe('P Cummins to V Kohli, SIX!');
+  });
 });
