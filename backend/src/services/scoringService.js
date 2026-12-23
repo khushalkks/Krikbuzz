@@ -372,3 +372,133 @@ export async function submitDelivery({
   });
 }
 
+export async function undoLastDelivery({ matchId, inningsId, reason, user }) {
+  assertValidObjectId(matchId, 'matchId');
+  assertValidObjectId(inningsId, 'inningsId');
+
+  return runInTransaction(async (session) => {
+    const match = await Match.findById(matchId).session(session);
+    if (!match) {
+      throw new ApiError('Match not found', HTTP_STATUS.NOT_FOUND);
+    }
+    if (match.status !== 'LIVE') {
+      throw new ApiError(
+        'Cannot undo deliveries when match is not LIVE',
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
+
+    const innings = await Innings.findById(inningsId).session(session);
+    if (!innings) {
+      throw new ApiError('Innings not found', HTTP_STATUS.NOT_FOUND);
+    }
+    if (String(innings.match) !== String(matchId)) {
+      throw new ApiError(
+        'Innings does not belong to the specified match',
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
+    if (innings.inningsStatus !== 'IN_PROGRESS') {
+      throw new ApiError(
+        'Cannot undo deliveries unless inningsStatus is IN_PROGRESS',
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
+
+    const targetBall = await Ball.findOne({
+      innings: inningsId,
+      isUndone: { $ne: true },
+    })
+      .sort({ sequenceNumber: -1 })
+      .session(session);
+
+    if (!targetBall) {
+      throw new ApiError(
+        'No active deliveries available to undo in this innings',
+        HTTP_STATUS.NOT_FOUND
+      );
+    }
+
+    const laterDependentBall = await Ball.findOne({
+      match: matchId,
+      isUndone: { $ne: true },
+      sequenceNumber: { $gt: targetBall.sequenceNumber },
+    }).session(session);
+
+    if (laterDependentBall) {
+      throw new ApiError(
+        'Cannot undo delivery because later match events depend on it',
+        HTTP_STATUS.CONFLICT
+      );
+    }
+
+    const previousState = buildInningsStateSnapshot(innings);
+
+    targetBall.isUndone = true;
+    targetBall.undoneAt = new Date();
+    targetBall.undoneBy = user.id;
+    targetBall.undoReason = reason;
+    await targetBall.save({ session });
+
+    const updatedMatch = await Match.findOneAndUpdate(
+      { _id: matchId },
+      { $inc: { nextSequenceNumber: 1 } },
+      { new: true, session }
+    );
+    const auditSequenceNumber = updatedMatch.nextSequenceNumber;
+
+    const remainingBalls = await Ball.find({
+      innings: inningsId,
+      isUndone: { $ne: true },
+    })
+      .sort({ sequenceNumber: 1 })
+      .session(session);
+
+    const playersById = await loadPlayersMap(
+      collectPlayerIdsFromBalls(remainingBalls),
+      session
+    );
+
+    const scorecard = calculateInningsScorecard({
+      innings: {
+        ...innings.toObject(),
+        currentStriker: null,
+        currentNonStriker: null,
+        currentBowler: null,
+      },
+      balls: remainingBalls,
+      playersById,
+    });
+
+    applyScorecardToInnings(innings, scorecard, null);
+    await innings.save({ session });
+
+    const newState = buildInningsStateSnapshot(innings);
+
+    const [auditEntry] = await ScoringAudit.create(
+      [
+        {
+          match: matchId,
+          innings: inningsId,
+          ball: targetBall._id,
+          sequenceNumber: auditSequenceNumber,
+          actionType: 'BALL_UNDONE',
+          previousState,
+          newState,
+          performedBy: user.id,
+          reason,
+          timestamp: new Date(),
+        },
+      ],
+      { session }
+    );
+
+    return {
+      undoneBall: targetBall,
+      audit: auditEntry,
+      summary: buildInningsSummaryPayload(innings),
+      scorecard,
+    };
+  });
+}
+
