@@ -56,3 +56,50 @@ export function doesBatterFaceBall(extraType) {
   return extraType !== 'WIDE' && extraType !== 'PENALTY';
 }
 
+export function calculateBowlerConcededRuns(ball) {
+  const batterRuns = Number(ball.batterRuns) || 0;
+  const extras = Number(ball.extras) || 0;
+  if (ball.extraType === 'WIDE' || ball.extraType === 'NO_BALL') {
+    return batterRuns + extras;
+  }
+  return batterRuns;
+}
+
+export function formatDismissalText(ball, playersById = {}) {
+  if (!ball.isWicket || !ball.wicketType) return 'not out';
+  const bowlerName =
+    playersById[String(ball.bowler)]?.shortName ||
+    playersById[String(ball.bowler)]?.fullName ||
+    'Bowler';
+  const fielderName =
+    (ball.fielder &&
+      (playersById[String(ball.fielder)]?.shortName ||
+        playersById[String(ball.fielder)]?.fullName)) ||
+    null;
+
+  switch (ball.wicketType) {
+    case 'BOWLED':
+      return `b ${bowlerName}`;
+    case 'CAUGHT':
+      return fielderName
+        ? `c ${fielderName} b ${bowlerName}`
+        : `c & b ${bowlerName}`;
+    case 'LBW':
+      return `lbw b ${bowlerName}`;
+    case 'STUMPED':
+      return fielderName
+        ? `st ${fielderName} b ${bowlerName}`
+        : `st b ${bowlerName}`;
+    case 'HIT_WICKET':
+      return `hit wicket b ${bowlerName}`;
+    case 'RUN_OUT':
+      return fielderName ? `run out (${fielderName})` : 'run out';
+    case 'RETIRED_HURT':
+      return 'retired hurt';
+    case 'RETIRED_OUT':
+      return 'retired out';
+    default:
+      return ball.wicketType.toLowerCase().replace(/_/g, ' ');
+  }
+}
+
