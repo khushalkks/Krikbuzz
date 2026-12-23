@@ -236,5 +236,145 @@ export function useLiveSocket({
     [recordSequence, sendRaw, subscribeMatch]
   );
 
+  const openSocketRef = useRef(null);
+
+  const scheduleReconnect = useCallback(() => {
+    if (!isMountedRef.current || intentionalCloseRef.current || !effectiveUrl) {
+      return;
+    }
+    if (reconnectTimerRef.current) return;
+
+    const attempt = reconnectAttemptRef.current;
+    const delayMs = computeBackoffDelay(attempt, baseBackoffMs, maxBackoffMs);
+    reconnectAttemptRef.current = Math.min(attempt + 1, 8);
+    setStatus(WS_CONNECTION_STATES.RECONNECTING);
+
+    reconnectTimerRef.current = setTimeout(() => {
+      reconnectTimerRef.current = null;
+      if (isMountedRef.current && !intentionalCloseRef.current) {
+        openSocketRef.current?.(true);
+      }
+    }, delayMs);
+  }, [baseBackoffMs, effectiveUrl, maxBackoffMs]);
+
+  const openSocket = useCallback(
+    async (isReconnect = false) => {
+      if (!effectiveUrl || !isMountedRef.current) return;
+
+      const existing = socketRef.current;
+      if (
+        existing &&
+        (existing.readyState === WebSocket.OPEN ||
+          existing.readyState === WebSocket.CONNECTING)
+      ) {
+        return;
+      }
+
+      intentionalCloseRef.current = false;
+      setStatus(
+        isReconnect
+          ? WS_CONNECTION_STATES.RECONNECTING
+          : WS_CONNECTION_STATES.CONNECTING
+      );
+
+      let connectUrl = effectiveUrl;
+      if (useTicket && isBackendConfigured() && getAuthToken()) {
+        try {
+          const ticketRes = await apiRequest('/auth/ws-ticket', {
+            method: 'POST',
+          });
+          if (ticketRes?.ticket) {
+            const sep = connectUrl.includes('?') ? '&' : '?';
+            connectUrl = `${connectUrl}${sep}ticket=${encodeURIComponent(ticketRes.ticket)}`;
+          }
+        } catch {
+          // Proceed cleanly as viewer if ticket mint fails
+        }
+      }
+
+      if (!isMountedRef.current || intentionalCloseRef.current) return;
+
+      try {
+        const ws = new WebSocket(connectUrl);
+        socketRef.current = ws;
+
+        ws.onopen = () => {
+          if (!isMountedRef.current) {
+            ws.close();
+            return;
+          }
+          reconnectAttemptRef.current = 0;
+          lastActivityRef.current = Date.now();
+          setStatus(WS_CONNECTION_STATES.CONNECTED);
+          setError(null);
+
+          for (const mId of targetMatchIdsRef.current) {
+            subscribeMatch(mId);
+          }
+
+          clearTimers();
+          heartbeatTimerRef.current = setInterval(() => {
+            if (socketRef.current !== ws || ws.readyState !== WebSocket.OPEN) {
+              return;
+            }
+            if (Date.now() - lastActivityRef.current > staleTimeoutMs) {
+              ws.close(4000, 'Stale WebSocket connection');
+              return;
+            }
+            sendRaw({ type: 'PING' });
+          }, heartbeatIntervalMs);
+        };
+
+        ws.onmessage = (msgEvent) => {
+          try {
+            const parsed = JSON.parse(msgEvent.data);
+            handleServerEvent(parsed);
+          } catch {
+            // Ignore malformed payloads safely
+          }
+        };
+
+        ws.onerror = () => {
+          setError('Live WebSocket connection error');
+        };
+
+        ws.onclose = () => {
+          clearTimers();
+          if (socketRef.current === ws) {
+            socketRef.current = null;
+          }
+          activeSubscriptionsRef.current.clear();
+          replayingMatchesRef.current.clear();
+
+          if (intentionalCloseRef.current || !isMountedRef.current) {
+            setStatus(WS_CONNECTION_STATES.DISCONNECTED);
+          } else {
+            scheduleReconnect();
+          }
+        };
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : 'Unable to establish WebSocket'
+        );
+        scheduleReconnect();
+      }
+    },
+    [
+      clearTimers,
+      effectiveUrl,
+      handleServerEvent,
+      heartbeatIntervalMs,
+      scheduleReconnect,
+      sendRaw,
+      staleTimeoutMs,
+      subscribeMatch,
+      useTicket,
+    ]
+  );
+
+  useEffect(() => {
+    openSocketRef.current = openSocket;
+  }, [openSocket]);
+
   return { status, setStatus };
 }
