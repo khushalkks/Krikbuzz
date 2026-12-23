@@ -32,3 +32,36 @@ export async function issueWsTicket(user) {
   };
 }
 
+export async function consumeWsTicket(rawTicket) {
+  if (!rawTicket || typeof rawTicket !== 'string' || !rawTicket.trim()) {
+    throw new ApiError('WebSocket ticket is required', HTTP_STATUS.UNAUTHORIZED);
+  }
+
+  const ticketHash = hashTicket(rawTicket.trim());
+  const now = new Date();
+
+  const consumed = await WsTicket.findOneAndUpdate(
+    {
+      ticketHash,
+      usedAt: null,
+      expiresAt: { $gt: now },
+    },
+    {
+      $set: { usedAt: now },
+    },
+    { new: true }
+  );
+
+  if (!consumed) {
+    throw new ApiError(
+      'Invalid, expired, or already used WebSocket ticket',
+      HTTP_STATUS.UNAUTHORIZED
+    );
+  }
+
+  return {
+    userId: String(consumed.userId),
+    role: consumed.role,
+    authenticated: true,
+  };
+}
