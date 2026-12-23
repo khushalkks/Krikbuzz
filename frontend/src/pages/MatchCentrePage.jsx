@@ -13,17 +13,26 @@ import { ScorecardTab } from '../components/match-centre/ScorecardTab';
 import { ROUTES } from '../constants/routes';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useLiveSocket } from '../hooks/useLiveSocket';
+import { isBackendConfigured } from '../services/apiClient';
+import {
+  fetchMatchAiAnalysis,
+  fetchMatchAiCommentary,
+  fetchMatchAiInsights,
+  fetchMatchAiSummary,
+} from '../services/communityService';
 import {
   applyLiveEventToMatchCentre,
   fetchMatchCentreData,
 } from '../services/matchService';
 
 const MATCH_TABS = ['Overview', 'Scorecard', 'Commentary', 'Analytics'];
+const OBJECT_ID_RE = /^[a-fA-F0-9]{24}$/;
 
 export function MatchCentrePage() {
   const { matchId = 'ind-aus-t20-live' } = useParams();
   const [activeTab, setActiveTab] = useState('Overview');
   const [liveState, setLiveState] = useState({ matchId: null, data: null });
+  const [aiByMatch, setAiByMatch] = useState({});
 
   const { data: fetchedData, isLoading, error, refetch } = useAsyncData(
     ({ signal }) => fetchMatchCentreData(matchId, { signal }),
@@ -35,8 +44,129 @@ export function MatchCentrePage() {
     fetchedDataRef.current = fetchedData;
   }, [fetchedData]);
 
+  useEffect(() => {
+    if (!isBackendConfigured() || !OBJECT_ID_RE.test(String(matchId))) {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    let active = true;
+
+    Promise.allSettled([
+      fetchMatchAiCommentary(matchId, { limit: 20, signal: controller.signal }),
+      fetchMatchAiSummary(matchId, { signal: controller.signal }),
+      fetchMatchAiAnalysis(matchId, { signal: controller.signal }),
+      fetchMatchAiInsights(matchId, { signal: controller.signal }),
+    ]).then(([commRes, sumRes, anaRes, insRes]) => {
+      if (!active) return;
+      setAiByMatch((prev) => ({
+        ...prev,
+        [matchId]: {
+          commentary:
+            commRes.status === 'fulfilled' ? commRes.value?.commentary || [] : [],
+          summary:
+            sumRes.status === 'fulfilled' ? sumRes.value?.summary || null : null,
+          analysis:
+            anaRes.status === 'fulfilled' ? anaRes.value?.analysis || null : null,
+          insightsData:
+            insRes.status === 'fulfilled' ? insRes.value || null : null,
+          statusNote: null,
+        },
+      }));
+    });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [matchId]);
+
   const handleLiveEvent = useCallback(
     (event) => {
+      if (!event?.type) return;
+
+      if (
+        event.type === 'AI_COMMENTARY_CREATED' ||
+        event.type === 'AI_COMMENTARY_UPDATED'
+      ) {
+        const p = event.payload || {};
+        const targetId = String(event.matchId || matchId);
+        const incomingSeq = Number(p.ballSequenceNumber || 0);
+
+        setAiByMatch((prev) => {
+          const cur = prev[targetId] || { commentary: [] };
+          const list = Array.isArray(cur.commentary) ? [...cur.commentary] : [];
+          const highestExistingSeq = list.reduce(
+            (mx, c) => Math.max(mx, Number(c.ballSequenceNumber || 0)),
+            0
+          );
+
+          const existingIdx = list.findIndex(
+            (c) =>
+              String(c.id || c._id) === String(p.commentaryId) ||
+              (Number(c.ballSequenceNumber) === incomingSeq &&
+                (c.commentaryStyle || c.style) === (p.style || 'PROFESSIONAL'))
+          );
+
+          // Prevent older AI commentary from overwriting newer sequence streams on CREATED
+          if (
+            event.type === 'AI_COMMENTARY_CREATED' &&
+            existingIdx === -1 &&
+            incomingSeq > 0 &&
+            incomingSeq < highestExistingSeq
+          ) {
+            return prev;
+          }
+
+          const entry = {
+            id: p.commentaryId,
+            ballSequenceNumber: incomingSeq,
+            commentary: p.commentary,
+            commentaryStyle: p.style || 'PROFESSIONAL',
+            provider: p.provider || 'google-gemini',
+            model: p.model || '',
+            isFallback: Boolean(p.isFallback),
+            generatedAt: p.generatedAt || event.timestamp,
+          };
+
+          if (existingIdx >= 0) {
+            list[existingIdx] = entry;
+          } else {
+            list.unshift(entry);
+          }
+
+          list.sort(
+            (a, b) =>
+              Number(b.ballSequenceNumber || 0) -
+              Number(a.ballSequenceNumber || 0)
+          );
+
+          return {
+            ...prev,
+            [targetId]: {
+              ...cur,
+              commentary: list.slice(0, 24),
+              statusNote: null,
+            },
+          };
+        });
+        return;
+      }
+
+      if (event.type === 'AI_COMMENTARY_FAILED') {
+        const targetId = String(event.matchId || matchId);
+        setAiByMatch((prev) => ({
+          ...prev,
+          [targetId]: {
+            ...(prev[targetId] || {}),
+            statusNote:
+              event.payload?.commentary ||
+              'Live AI commentary provider unavailable; deterministic fallback active.',
+          },
+        }));
+        return;
+      }
+
       setLiveState((prev) => {
         const base =
           prev.matchId === matchId && prev.data
@@ -59,6 +189,7 @@ export function MatchCentrePage() {
     liveState.matchId === matchId && liveState.data
       ? liveState.data
       : fetchedData;
+  const aiMatchData = aiByMatch[matchId] || {};
 
   if (isLoading) {
     return <HeroSkeleton />;
@@ -126,10 +257,20 @@ export function MatchCentrePage() {
       )}
       {activeTab === 'Scorecard' && <ScorecardTab details={details} />}
       {activeTab === 'Commentary' && (
-        <CommentaryTab commentary={details.commentary} />
+        <CommentaryTab
+          commentary={details.commentary}
+          aiCommentary={aiMatchData.commentary || []}
+          aiStatusNote={aiMatchData.statusNote || null}
+        />
       )}
       {activeTab === 'Analytics' && (
-        <AnalyticsTab match={match} overAnalytics={details.overAnalytics} />
+        <AnalyticsTab
+          match={match}
+          overAnalytics={details.overAnalytics}
+          summary={aiMatchData.summary || null}
+          analysis={aiMatchData.analysis || null}
+          insightsData={aiMatchData.insightsData || null}
+        />
       )}
     </div>
   );
