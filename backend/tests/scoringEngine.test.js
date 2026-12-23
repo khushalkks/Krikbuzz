@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import {
+  calculateBowlerConcededRuns,
+  calculateEconomy,
+  calculateInningsScorecard,
+  calculateStrikeRate,
+  toNumericOvers,
+  validateAndComputeDelivery,
+} from '../src/services/scoringEngine.js';
+
+const STRIKER = '665000000000000000000101';
+const NON_STRIKER = '665000000000000000000102';
+const BATTER_3 = '665000000000000000000103';
+const BOWLER = '665000000000000000000201';
+const FIELDER = '665000000000000000000202';
+
+const PLAYERS = {
+  [STRIKER]: { _id: STRIKER, fullName: 'Virat Kohli', shortName: 'V Kohli' },
+  [NON_STRIKER]: { _id: NON_STRIKER, fullName: 'Rohit Sharma', shortName: 'R Sharma' },
+  [BATTER_3]: { _id: BATTER_3, fullName: 'Suryakumar Yadav', shortName: 'S Yadav' },
+  [BOWLER]: { _id: BOWLER, fullName: 'Pat Cummins', shortName: 'P Cummins' },
+  [FIELDER]: { _id: FIELDER, fullName: 'Glenn Maxwell', shortName: 'G Maxwell' },
+};
+
+describe('scoringEngine cricket rules and scorecard calculation', () => {
+  it('evaluates dot, single, double, triple, four, and six with accurate strike rotation', () => {
+    const dot = validateAndComputeDelivery(
+      { striker: STRIKER, nonStriker: NON_STRIKER, bowler: BOWLER, batterRuns: 0 },
+      0
+    );
+    expect(dot.totalRuns).toBe(0);
+    expect(dot.isLegalDelivery).toBe(true);
+    expect(dot.nextStriker).toBe(STRIKER);
+
+    const single = validateAndComputeDelivery(
+      { striker: STRIKER, nonStriker: NON_STRIKER, bowler: BOWLER, batterRuns: 1 },
+      1
+    );
+    expect(single.totalRuns).toBe(1);
+    expect(single.nextStriker).toBe(NON_STRIKER);
+    expect(single.nextNonStriker).toBe(STRIKER);
+
+    const doubleRun = validateAndComputeDelivery(
+      { striker: STRIKER, nonStriker: NON_STRIKER, bowler: BOWLER, batterRuns: 2 },
+      2
+    );
+    expect(doubleRun.nextStriker).toBe(STRIKER);
+
+    const triple = validateAndComputeDelivery(
+      { striker: STRIKER, nonStriker: NON_STRIKER, bowler: BOWLER, batterRuns: 3 },
+      3
+    );
+    expect(triple.nextStriker).toBe(NON_STRIKER);
+
+    const four = validateAndComputeDelivery(
+      { striker: STRIKER, nonStriker: NON_STRIKER, bowler: BOWLER, batterRuns: 4 },
+      4
+    );
+    expect(four.totalRuns).toBe(4);
+    expect(four.nextStriker).toBe(STRIKER);
+
+    // 6th legal ball (legalBallsBefore = 5) ends the over and rotates strike
+    const sixOnLastBall = validateAndComputeDelivery(
+      { striker: STRIKER, nonStriker: NON_STRIKER, bowler: BOWLER, batterRuns: 6 },
+      5
+    );
+    expect(sixOnLastBall.overCompleted).toBe(true);
+    expect(sixOnLastBall.overDisplayAfter).toBe('1.0');
+    expect(sixOnLastBall.nextStriker).toBe(NON_STRIKER);
+
+    // 1 run on 6th legal ball swaps once for odd run and once for over end -> same striker stays
+    const singleOnLastBall = validateAndComputeDelivery(
+      { striker: STRIKER, nonStriker: NON_STRIKER, bowler: BOWLER, batterRuns: 1 },
+      5
+    );
+    expect(singleOnLastBall.nextStriker).toBe(STRIKER);
+  });
+
+});
