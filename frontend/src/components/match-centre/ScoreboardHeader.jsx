@@ -169,7 +169,7 @@ export function ScoreboardHeader({ match, socketStatus = 'standby' }) {
             </div>
           ) : (
             <p className="my-2 text-xs text-[#475569]">
-              Ball-by-ball timeline will appear here in Phase 4.
+              Ball-by-ball timeline will populate once deliveries are scored.
             </p>
           )}
           <Button to={ROUTES.PREDICTIONS} variant="secondary" size="sm">
