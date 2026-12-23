@@ -512,4 +512,63 @@ describe('Phase 4 Ball-by-Ball Scoring API & Atomicity', () => {
     innings2Id = innings2._id;
   });
 
+  it('rejects unauthenticated and USER scoring requests, allows SCORER & ADMIN', async () => {
+    const body = {
+      striker: kohliId,
+      nonStriker: rohitId,
+      bowler: cumminsId,
+      batterRuns: 1,
+    };
+
+    const unauth = await request(app)
+      .post(`/api/admin/matches/${matchId}/innings/${innings1Id}/balls`)
+      .send(body);
+    expect(unauth.status).toBe(401);
+
+    const forbidden = await request(app)
+      .post(`/api/admin/matches/${matchId}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send(body);
+    expect(forbidden.status).toBe(403);
+
+    // SCORER allowed on scoring route, still denied on team creation admin route
+    const scorerDeniedTeam = await request(app)
+      .post('/api/admin/teams')
+      .set('Authorization', `Bearer ${scorerToken}`)
+      .send({ name: 'England', shortName: 'ENG', country: 'England' });
+    expect(scorerDeniedTeam.status).toBe(403);
+
+    const scorerOk = await request(app)
+      .post(`/api/admin/matches/${matchId}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${scorerToken}`)
+      .send(body);
+    expect(scorerOk.status).toBe(201);
+    expect(scorerOk.body.ball.sequenceNumber).toBe(1);
+    expect(scorerOk.body.scorecard.totalRuns).toBe(1);
+  });
+
+  it('rejects invalid player team assignments with 400 and missing players with 404', async () => {
+    const wrongBowler = await request(app)
+      .post(`/api/admin/matches/${matchId}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        striker: kohliId,
+        nonStriker: rohitId,
+        bowler: gillId, // belongs to battingTeam IND, not bowlingTeam AUS
+        batterRuns: 0,
+      });
+    expect(wrongBowler.status).toBe(400);
+
+    const missingPlayer = await request(app)
+      .post(`/api/admin/matches/${matchId}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        striker: newObjectId(),
+        nonStriker: rohitId,
+        bowler: cumminsId,
+        batterRuns: 0,
+      });
+    expect(missingPlayer.status).toBe(404);
+  });
+
 });
