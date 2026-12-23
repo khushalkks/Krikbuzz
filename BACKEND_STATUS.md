@@ -28,3 +28,19 @@
 
 ---
 
+## 2. Verification Results
+
+| Suite | Command | Result |
+| --- | --- | --- |
+| **Backend Tests** | `cd backend && npm test` | **Passed** — 7 test files, **40/40 tests passed** (`websocketEngine.test.js`: 5 suites covering all 18 Phase 5 scenarios; `scoringEngine.test.js`: 4; `scoringApi.test.js`: 6; `matchesAndAdmin.test.js`: 7; `auth.test.js`: 12; `healthAndApp.test.js`: 3; `databaseAndServer.test.js`: 3) |
+| **Frontend Tests** | `cd frontend && npm test` | **Passed** — 7 test files, **12/12 tests passed** (includes `useLiveSocket.test.jsx` & `matchServiceAdapter.test.js`) |
+| **Frontend Linter** | `cd frontend && npm run lint` | **Passed** — `oxlint` 0 warnings, 0 errors across 65 files |
+| **Frontend Build** | `cd frontend && npm run build` | **Passed** — `vite build` succeeded |
+
+---
+
+## 3. Known Limitations & Pending Work
+
+- **Multi-Instance Horizontal Scaling**: Room broadcasts use in-memory `Map<matchId, Set<WebSocket>>` within one Node process; multi-instance fan-out requires plugging a Redis Pub/Sub adapter into `outboxPublisher`.
+- **Test Database Isolation**: Automated backend suites run against stateful transactional mocks rather than a live MongoDB replica set in CI. Multi-browser manual verification requires starting backend + frontend with a configured MongoDB Atlas URI.
+- **Predictions, Leaderboard, Fan Zone & Ask AI (Phase 6+)**: Those frontend features remain on local mock services until their dedicated backend phases.
