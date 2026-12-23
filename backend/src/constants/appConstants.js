@@ -7,6 +7,7 @@ export const DB_STATES = Object.freeze({
 
 export const USER_ROLES = Object.freeze({
   USER: 'USER',
+  SCORER: 'SCORER',
   ADMIN: 'ADMIN',
 });
 
