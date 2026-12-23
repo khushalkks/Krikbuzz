@@ -1,35 +1,32 @@
 # Krikbuzz Live — Backend Status Report
 
 **Updated:** 2026-12-23  
-**Current Phase:** Phase 3 — Cricket Match Management System (Complete)
+**Current Phase:** Phase 4 — Ball-by-Ball Cricket Scoring Engine (Complete)
 
 ---
 
 ## 1. Completed Work
 
-### Phase 1 & Phase 2 (Preserved & Verified)
-- Express foundation, Helmet, CORS, Morgan, rate limiting, Zod env config, MongoDB Atlas connection, `/api/health`, graceful shutdown.
-- User model (`bcryptjs` + `toSafeUser()`), JWT auth, RBAC (`USER` / `ADMIN`), `/api/auth/*`, `seed:admin`, and frontend `AuthProvider` + `ProtectedRoute`.
+### Phase 1, Phase 2 & Phase 3 (Preserved & Verified)
+- **Foundation & Security**: Express app, Helmet, CORS, Morgan, rate limiting, Zod env config, MongoDB Atlas connection (`mongoose`), `/api/health`, centralized error handler, graceful shutdown.
+- **Auth & RBAC**: `User` model (`bcryptjs` + `toSafeUser()`), JWT auth, RBAC (`USER`, `SCORER`, `ADMIN`), `/api/auth/*`, `/api/users/me`, `seed:admin`, and frontend `AuthProvider` + `ProtectedRoute`.
+- **Match Management**: `Team`, `Player`, `Match`, and `Innings` Mongoose models, `/api/teams/*`, `/api/players/*`, `/api/matches/*`, `/api/admin/*` CRUD, and `seed:matches`.
 
-### Phase 3 — Cricket Match Management & Frontend Integration
-- **Mongoose Models**:
-  - [Team.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/Team.js) — unique `name`, unique uppercase `shortName`, `country`, `logo`, `primaryColor`, `homeGround`.
-  - [Player.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/Player.js) — `Team` ObjectId ref, role enum (`BATTER`, `BOWLER`, `ALL_ROUNDER`, `WICKET_KEEPER`), unique compound `{ team, fullName }` index.
-  - [Match.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/Match.js) — `format`, `status`, `startTime` indexes, `teamA !== teamB`, `tossWinner`/`winner` team checks, `isDemo` flag.
-  - [Innings.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/Innings.js) — unique `{ match, inningsNumber }` index, `legalBalls` stored separately, `formatOversFromLegalBalls` & `calculateRunRate` helpers.
-- **Validation, Transactions & Business Services**:
-  - Zod schemas in [matchValidators.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/validators/matchValidators.js) and [userValidators.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/validators/userValidators.js).
-  - Query & body validation via [validateRequest.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/middleware/validateRequest.js), ObjectId validation via [objectId.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/utils/objectId.js), and MongoDB transactions via [transaction.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/utils/transaction.js).
-  - Services: [teamService.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/services/teamService.js), [playerService.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/services/playerService.js), [matchService.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/services/matchService.js), [inningsService.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/services/inningsService.js), [userService.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/services/userService.js).
-- **Public, Profile & Admin APIs**:
-  - Public: `/api/teams`, `/api/teams/:teamId`, `/api/teams/:teamId/players`, `/api/players/:playerId`, `/api/matches` (filters + pagination), `/api/matches/live`, `/api/matches/upcoming`, `/api/matches/:matchId`, `/api/matches/:matchId/innings`, `/api/matches/:matchId/scorecard`.
-  - User Profile: `GET /api/users/me`, `PATCH /api/users/me` (strictly permits `name`, `username`, `avatar`, `favoriteTeam` only).
-  - Admin (`authenticateUser` + `authorizeRoles('ADMIN')`): `/api/admin/teams/*`, `/api/admin/players/*`, `/api/admin/matches/*`, `/api/admin/matches/:matchId/innings`, `/api/admin/innings/:inningsId`.
-- **Idempotent Demo Seed Script**:
-  - [seedMatches.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/scripts/seedMatches.js) (`npm run seed:matches`) marking seeded fixtures with `isDemo: true` and `[Demo]` titles, refusing `NODE_ENV=production`.
-- **Frontend Integration**:
-  - Updated [matchService.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/services/matchService.js) & [communityService.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/services/communityService.js) to consume real Phase 3 backend APIs when `VITE_API_BASE_URL` is configured while preserving mock fallback for Phase 4+ endpoints (`predictions`, `leaderboard`, `fan-zone`, `ai`, `news`).
-  - Updated [HeroMatchSection.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/home/HeroMatchSection.jsx), [LiveMatchCards.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/home/LiveMatchCards.jsx), [ScoreboardHeader.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/ScoreboardHeader.jsx), [OverviewTab.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/OverviewTab.jsx), and [ScorecardTab.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/ScorecardTab.jsx) to display persisted innings summaries and `Demo Fixture` badges cleanly without crashing on absent Phase 4 ball-by-ball fields.
+### Phase 4 — Ball-by-Ball Cricket Scoring Engine
+- **Constants & Extended Models**:
+  - Updated [appConstants.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/constants/appConstants.js) with `USER_ROLES.SCORER`, `EXTRA_TYPES` (`NONE`, `WIDE`, `NO_BALL`, `BYE`, `LEG_BYE`, `PENALTY`), `LEGAL_EXTRA_TYPES`, `WICKET_TYPES`, `BOWLER_CREDITED_WICKETS`, and `SCORING_AUDIT_ACTIONS`.
+  - Updated [Match.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/Match.js) with `nextSequenceNumber` atomic match-level sequence counter.
+  - Updated [Innings.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/Innings.js) with `extrasBreakdown`, `currentStriker`, `currentNonStriker`, `currentBowler`, `partnershipRuns`, `partnershipBalls`, `fallOfWickets`, and `lastSequenceNumber`.
+  - Created [Ball.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/Ball.js) with unique `{ match, sequenceNumber }` index, unique partial `{ match, idempotencyKey }` index, non-destructive undo metadata (`isUndone`, `undoneAt`, `undoneBy`, `undoReason`), and derived crease state (`nextStriker`, `nextNonStriker`).
+  - Created [ScoringAudit.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/ScoringAudit.js) recording `BALL_RECORDED`, `BALL_UNDONE`, and `BALL_CORRECTED` entries with `previousState`, `newState`, `performedBy`, `reason`, and `timestamp`.
+- **Authoritative Cricket Scoring Engine & Validators**:
+  - [scoringEngine.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/services/scoringEngine.js): validates delivery extras/wicket combinations, derives `isLegalDelivery`, `totalRuns`, `overNumber`/`deliveryNumber`, strike rotation & end-of-over swaps, bowler wicket credits (`BOWLED`, `CAUGHT`, `LBW`, `STUMPED`, `HIT_WICKET`), retired hurt vs. team wickets, maiden overs, batter strike rates, bowler economies, extras breakdowns, fall of wickets, partnership totals, and zero-denominator guards.
+  - [scoringValidators.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/validators/scoringValidators.js): Zod validation for delivery submission, undo reason, and paginated ball history queries.
+- **Atomic Scoring Service, Controller & Routes**:
+  - [scoringService.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/services/scoringService.js): executes delivery submission and non-destructive undo inside `runInTransaction()`, validates `LIVE` match / `IN_PROGRESS` innings / squad membership, deduplicates `Idempotency-Key` retries, allocates monotonic `nextSequenceNumber` via `Match.findOneAndUpdate($inc)`, persists `Ball`, recomputes `Innings` aggregates atomically, and logs `ScoringAudit`.
+  - [scoringController.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/controllers/scoringController.js), [adminRoutes.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/routes/adminRoutes.js) (`ADMIN` or `SCORER` on scoring routes; `ADMIN` strictly enforced on all other admin routes), [matchRoutes.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/routes/matchRoutes.js).
+- **Frontend Match Centre Integration**:
+  - Updated [matchService.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/services/matchService.js) (`fetchMatchCentreData`) to consume `/matches/:matchId/innings/:inningsId/scorecard` and `/balls` into [ScoreboardHeader.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/ScoreboardHeader.jsx), [OverviewTab.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/OverviewTab.jsx), [ScorecardTab.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/ScorecardTab.jsx), [CommentaryTab.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/CommentaryTab.jsx), and [AnalyticsTab.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/AnalyticsTab.jsx) while retaining clean mock fallbacks.
 
 ---
 
@@ -37,15 +34,15 @@
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| **Backend Tests** | `cd backend && npm test` | **Passed** — 4 test files, **25/25 tests passed** (`matchesAndAdmin.test.js` covers all 17 Phase 3 & profile scenarios; `auth.test.js`: 12; `healthAndApp.test.js`: 3; `databaseAndServer.test.js`: 3) |
-| **Frontend Tests** | `cd frontend && npm test` | **Passed** — 6 test files, **9/9 tests passed** (includes `matchServiceAdapter.test.js`) |
+| **Backend Tests** | `cd backend && npm test` | **Passed** — 6 test files, **35/35 tests passed** (`scoringEngine.test.js`: 4, `scoringApi.test.js`: 6, `matchesAndAdmin.test.js`: 7, `auth.test.js`: 12, `healthAndApp.test.js`: 3, `databaseAndServer.test.js`: 3) |
+| **Frontend Tests** | `cd frontend && npm test` | **Passed** — 6 test files, **10/10 tests passed** (includes `matchServiceAdapter.test.js` Phase 3 & Phase 4 adapter tests) |
 | **Frontend Linter** | `cd frontend && npm run lint` | **Passed** — `oxlint` 0 warnings, 0 errors across 63 files |
 | **Frontend Build** | `cd frontend && npm run build` | **Passed** — `vite build` succeeded |
 
 ---
 
-## 3. Known Limitations & Phase 4+ Pending Tasks
+## 3. Known Limitations & Phase 5+ Pending Tasks
 
-- **Ball-by-Ball Events & WebSockets (Phase 4)**: Match Centre displays persisted `Innings` summaries (`totalRuns/wickets`, `overs`, `runRate`, `extras`) in Phase 3; ball-by-ball commentary, batter/bowler live tables, Recharts progression, and `ws` live broadcasts belong to Phase 4.
-- **Mocked DB in Automated Tests**: `backend/tests/matchesAndAdmin.test.js` and `auth.test.js` run against isolated in-memory Mongoose model mocks so tests execute cleanly without touching production MongoDB Atlas.
-- **Predictions, Leaderboard, Fan Zone & Ask AI**: Frontend pages continue using clean local mock services until their Phase 4/5 backend endpoints are implemented.
+- **Real-Time WebSocket Broadcasting (Phase 5)**: Phase 4 updates persisted MongoDB scoring state, match sequences, and audit trails; live WebSocket fan-out and replay over `ws` (using `sequenceNumber`) will be implemented in Phase 5.
+- **In-Memory Transactional Test Suite**: `backend/tests/scoringApi.test.js` validates `runInTransaction`, snapshot rollback, concurrency, and unique sequence/idempotency constraints against an isolated stateful mock store because MongoDB Memory Server is not installed in this environment. Running against a MongoDB Atlas replica set is recommended for integration smoke checks.
+- **Predictions, Leaderboard, Fan Zone & Ask AI**: Frontend pages continue using local mock services until their Phase 5+ backend endpoints are implemented.
