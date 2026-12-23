@@ -571,4 +571,33 @@ describe('Phase 4 Ball-by-Ball Scoring API & Atomicity', () => {
     expect(missingPlayer.status).toBe(404);
   });
 
+  it('deduplicates idempotent retries without double-scoring', async () => {
+    const key = 'req-over-1-ball-1';
+    const payload = {
+      striker: kohliId,
+      nonStriker: rohitId,
+      bowler: cumminsId,
+      batterRuns: 4,
+    };
+
+    const first = await request(app)
+      .post(`/api/admin/matches/${matchId}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Idempotency-Key', key)
+      .send(payload);
+    expect(first.status).toBe(201);
+    expect(first.body.deduplicated).toBe(false);
+
+    const retry = await request(app)
+      .post(`/api/admin/matches/${matchId}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Idempotency-Key', key)
+      .send(payload);
+    expect(retry.status).toBe(200);
+    expect(retry.body.deduplicated).toBe(true);
+    expect(retry.body.ball.sequenceNumber).toBe(first.body.ball.sequenceNumber);
+    expect(stores.balls.size).toBe(1);
+    expect(stores.innings.get(innings1Id).totalRuns).toBe(4);
+  });
+
 });
