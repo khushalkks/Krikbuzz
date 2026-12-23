@@ -8,9 +8,145 @@ import {
 } from './mockData';
 import { delayWithSignal } from './serviceUtils';
 
+const SHORTNAME_TO_FLAG = {
+  IND: 'IN',
+  AUS: 'AU',
+  ENG: 'GB',
+  SA: 'ZA',
+  PAK: 'PK',
+  NZ: 'NZ',
+  WI: 'WI',
+  SL: 'LK',
+  AFG: 'AF',
+  BAN: 'BD',
+  MUM: 'MI',
+  CHE: 'CSK',
+};
+
+function mapTeamSummary(teamDoc = {}, innings = null, isBatting = false) {
+  const shortName = teamDoc.shortName || 'TBC';
+  return {
+    id: teamDoc._id ? String(teamDoc._id) : teamDoc.id,
+    code: shortName,
+    name: teamDoc.name || shortName,
+    flagCode: SHORTNAME_TO_FLAG[shortName] || shortName.slice(0, 2),
+    color: teamDoc.primaryColor || '#0284C7',
+    score: innings ? `${innings.totalRuns}/${innings.wickets}` : '0/0',
+    overs: innings ? innings.overs : '0.0',
+    isBatting,
+  };
+}
+
+function findTeamInnings(inningsList = [], teamId) {
+  const matches = inningsList.filter(
+    (inn) =>
+      String(inn.battingTeam?._id || inn.battingTeam) === String(teamId)
+  );
+  return matches[matches.length - 1] || null;
+}
+
+function formatCountdown(startTimeIso) {
+  if (!startTimeIso) return 'Scheduled';
+  const diffMs = new Date(startTimeIso).getTime() - Date.now();
+  if (diffMs <= 0) return 'Starting soon';
+  const totalMinutes = Math.floor(diffMs / 60000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const mins = totalMinutes % 60;
+  if (days > 0) return `${days}d ${String(hours).padStart(2, '0')}h`;
+  return `${hours}h ${String(mins).padStart(2, '0')}m`;
+}
+
+function adaptBackendMatchToCard(matchDoc, inningsOverride = null) {
+  const inningsList = inningsOverride || matchDoc.inningsSummary || [];
+  const activeInnings =
+    inningsList.find((inn) => inn.inningsStatus === 'IN_PROGRESS') ||
+    inningsList[inningsList.length - 1] ||
+    null;
+
+  const teamAId = matchDoc.teamA?._id || matchDoc.teamA;
+  const teamBId = matchDoc.teamB?._id || matchDoc.teamB;
+
+  const teamAInnings = findTeamInnings(inningsList, teamAId);
+  const teamBInnings = findTeamInnings(inningsList, teamBId);
+
+  const activeBattingId = activeInnings
+    ? String(activeInnings.battingTeam?._id || activeInnings.battingTeam)
+    : null;
+
+  const tossLabel = matchDoc.tossWinner?.name
+    ? `${matchDoc.tossWinner.name} won the toss and elected to ${matchDoc.tossDecision === 'BOWL' ? 'bowl' : 'bat'}`
+    : 'Toss details pending';
+
+  const statusNote =
+    matchDoc.resultDescription ||
+    (activeInnings
+      ? `${activeInnings.battingTeam?.shortName || 'Batting'}: ${activeInnings.totalRuns}/${activeInnings.wickets} (${activeInnings.overs} ov)`
+      : matchDoc.status === 'UPCOMING'
+        ? `Starts ${new Date(matchDoc.startTime).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`
+        : matchDoc.status);
+
+  return {
+    id: String(matchDoc._id),
+    series: matchDoc.title,
+    shortTitle: matchDoc.shortTitle,
+    format: matchDoc.format,
+    status: matchDoc.status,
+    isDemo: Boolean(matchDoc.isDemo),
+    venue: [matchDoc.venue, matchDoc.city].filter(Boolean).join(', '),
+    toss: tossLabel,
+    equation: statusNote,
+    statusNote,
+    currentOver: activeInnings ? activeInnings.overs : '0.0',
+    runRate: activeInnings ? activeInnings.runRate : '0.00',
+    requiredRunRate: null,
+    target:
+      inningsList.length >= 2 && inningsList[0]
+        ? inningsList[0].totalRuns + 1
+        : null,
+    homeTeam: mapTeamSummary(
+      matchDoc.teamA,
+      teamAInnings,
+      activeBattingId === String(teamAId)
+    ),
+    awayTeam: mapTeamSummary(
+      matchDoc.teamB,
+      teamBInnings,
+      activeBattingId === String(teamBId)
+    ),
+    recentBalls: [],
+  };
+}
+
+function adaptUpcomingMatch(matchDoc) {
+  return {
+    id: String(matchDoc._id),
+    series: matchDoc.title,
+    format: matchDoc.format,
+    isDemo: Boolean(matchDoc.isDemo),
+    startTimeLabel: new Date(matchDoc.startTime).toLocaleString([], {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }),
+    countdown: formatCountdown(matchDoc.startTime),
+    venue: [matchDoc.venue, matchDoc.city].filter(Boolean).join(', '),
+    homeTeam: mapTeamSummary(matchDoc.teamA),
+    awayTeam: mapTeamSummary(matchDoc.teamB),
+  };
+}
+
 export async function fetchFeaturedMatch({ signal } = {}) {
   if (isBackendConfigured()) {
-    return apiRequest('/matches/featured', { signal });
+    const liveData = await apiRequest('/matches/live', { signal });
+    const firstLive = liveData?.matches?.[0];
+    if (firstLive) {
+      return adaptBackendMatchToCard(firstLive);
+    }
+    const listData = await apiRequest('/matches?limit=1', { signal });
+    const firstMatch = listData?.matches?.[0];
+    return firstMatch ? adaptBackendMatchToCard(firstMatch) : null;
   }
   await delayWithSignal(160, signal);
   return structuredClone(MOCK_FEATURED_MATCH);
@@ -18,7 +154,8 @@ export async function fetchFeaturedMatch({ signal } = {}) {
 
 export async function fetchLiveMatches({ signal } = {}) {
   if (isBackendConfigured()) {
-    return apiRequest('/matches/live', { signal });
+    const data = await apiRequest('/matches/live', { signal });
+    return (data?.matches || []).map((m) => adaptBackendMatchToCard(m));
   }
   await delayWithSignal(180, signal);
   return structuredClone(MOCK_LIVE_MATCHES);
@@ -26,26 +163,70 @@ export async function fetchLiveMatches({ signal } = {}) {
 
 export async function fetchUpcomingMatches({ signal } = {}) {
   if (isBackendConfigured()) {
-    return apiRequest('/matches/upcoming', { signal });
+    const data = await apiRequest('/matches/upcoming', { signal });
+    return (data?.matches || []).map(adaptUpcomingMatch);
   }
   await delayWithSignal(200, signal);
   return structuredClone(MOCK_UPCOMING_MATCHES);
 }
 
 export async function fetchPredictionHighlight({ signal } = {}) {
-  if (isBackendConfigured()) {
-    return apiRequest('/predictions/highlight', { signal });
-  }
-  await delayWithSignal(150, signal);
+  // Predictions backend endpoints belong to Phase 4+; keep mock highlight until Phase 4
+  await delayWithSignal(120, signal);
   return structuredClone(MOCK_PREDICTION_HIGHLIGHT);
 }
 
 export async function fetchMatchCentreData(matchId, { signal } = {}) {
   if (isBackendConfigured()) {
-    return apiRequest(`/matches/${encodeURIComponent(matchId)}/centre`, {
-      signal,
-    });
+    try {
+      const data = await apiRequest(
+        `/matches/${encodeURIComponent(matchId)}/scorecard`,
+        { signal }
+      );
+      if (!data?.match) return null;
+
+      const adaptedMatch = adaptBackendMatchToCard(data.match, data.innings);
+      const inningsSummary = (data.innings || []).map((inn) => ({
+        id: String(inn._id),
+        inningsNumber: inn.inningsNumber,
+        battingTeamName: inn.battingTeam?.name || 'Batting Team',
+        battingTeamShort: inn.battingTeam?.shortName || '',
+        bowlingTeamName: inn.bowlingTeam?.name || 'Bowling Team',
+        totalRuns: inn.totalRuns,
+        wickets: inn.wickets,
+        overs: inn.overs,
+        runRate: inn.runRate,
+        extras: inn.extras,
+        inningsStatus: inn.inningsStatus,
+      }));
+
+      return {
+        match: adaptedMatch,
+        details: {
+          battingTeamName: adaptedMatch.homeTeam.name,
+          bowlingTeamName: adaptedMatch.awayTeam.name,
+          inningsSummary,
+          momentumSummary:
+            inningsSummary.length > 0
+              ? `Persisted innings summaries synced (${inningsSummary.length} innings recorded).`
+              : 'Match has not started yet.',
+          pitchReport: `Venue: ${adaptedMatch.venue}`,
+          weather: `${adaptedMatch.format} • ${adaptedMatch.status}`,
+          umpires: 'Match officials pending',
+          battingCard: [],
+          bowlingCard: [],
+          commentary: [],
+          overAnalytics: [],
+        },
+      };
+    } catch (err) {
+      if (err?.status === 404) {
+        return null;
+      }
+      throw err;
+    }
   }
+
   await delayWithSignal(180, signal);
 
   const match =

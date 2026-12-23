@@ -1,4 +1,4 @@
-import { apiRequest, isBackendConfigured } from './apiClient';
+import { apiRequest, getAuthToken, isBackendConfigured } from './apiClient';
 import {
   MOCK_AI_DEFAULT_RESPONSE,
   MOCK_AI_RESPONSES,
@@ -13,10 +13,7 @@ import {
 import { delayWithSignal } from './serviceUtils';
 
 export async function fetchPredictionsOverview({ signal } = {}) {
-  if (isBackendConfigured()) {
-    return apiRequest('/predictions/overview', { signal });
-  }
-  await delayWithSignal(180, signal);
+  await delayWithSignal(160, signal);
   return {
     activeRound: structuredClone(MOCK_PREDICTION_HIGHLIGHT),
     history: structuredClone(MOCK_PREDICTION_HISTORY),
@@ -26,16 +23,9 @@ export async function fetchPredictionsOverview({ signal } = {}) {
 }
 
 export async function submitPrediction(
-  { matchId, matchTitle, overNumber, pick },
+  { matchTitle, overNumber, pick },
   { signal } = {}
 ) {
-  if (isBackendConfigured()) {
-    return apiRequest('/predictions', {
-      method: 'POST',
-      body: JSON.stringify({ matchId, overNumber, pick }),
-      signal,
-    });
-  }
   await delayWithSignal(160, signal);
   return {
     id: `pred-live-${Date.now()}`,
@@ -49,10 +39,7 @@ export async function submitPrediction(
 }
 
 export async function fetchLeaderboard({ signal } = {}) {
-  if (isBackendConfigured()) {
-    return apiRequest('/leaderboard', { signal });
-  }
-  await delayWithSignal(180, signal);
+  await delayWithSignal(160, signal);
   return structuredClone(MOCK_LEADERBOARD);
 }
 
@@ -60,11 +47,6 @@ export async function fetchFanChatFeed(
   roomId = 'ind-aus-t20-live',
   { signal } = {}
 ) {
-  if (isBackendConfigured()) {
-    return apiRequest(`/fan-zone/${encodeURIComponent(roomId)}/messages`, {
-      signal,
-    });
-  }
   await delayWithSignal(160, signal);
   const room =
     MOCK_FAN_ROOMS.find((r) => r.id === roomId) || MOCK_FAN_ROOMS[0];
@@ -84,16 +66,9 @@ export async function fetchFanChatFeed(
 }
 
 export async function postFanMessage(
-  { roomId, message, user, team, badge },
+  { message, user, team, badge },
   { signal } = {}
 ) {
-  if (isBackendConfigured()) {
-    return apiRequest(`/fan-zone/${encodeURIComponent(roomId)}/messages`, {
-      method: 'POST',
-      body: JSON.stringify({ message }),
-      signal,
-    });
-  }
   await delayWithSignal(120, signal);
   const now = new Date();
   return {
@@ -110,24 +85,14 @@ export async function postFanMessage(
 }
 
 export async function fetchAiAssistantInit({ signal } = {}) {
-  if (isBackendConfigured()) {
-    return apiRequest('/ai/suggestions', { signal });
-  }
-  await delayWithSignal(150, signal);
+  await delayWithSignal(140, signal);
   return {
     suggestions: structuredClone(MOCK_AI_SUGGESTIONS),
   };
 }
 
 export async function askCricketAi(prompt, { signal } = {}) {
-  if (isBackendConfigured()) {
-    return apiRequest('/ai/ask', {
-      method: 'POST',
-      body: JSON.stringify({ prompt }),
-      signal,
-    });
-  }
-  await delayWithSignal(350, signal);
+  await delayWithSignal(320, signal);
   const lower = prompt.toLowerCase();
   const matched = MOCK_AI_RESPONSES.find((entry) =>
     entry.keywords.some((kw) => lower.includes(kw))
@@ -136,10 +101,26 @@ export async function askCricketAi(prompt, { signal } = {}) {
 }
 
 export async function fetchUserProfile({ signal } = {}) {
-  if (isBackendConfigured()) {
-    return apiRequest('/users/me', { signal });
+  if (isBackendConfigured() && getAuthToken()) {
+    const data = await apiRequest('/users/me', { signal });
+    const user = data?.user || {};
+    return {
+      profile: {
+        ...MOCK_USER_PROFILE,
+        ...user,
+        currentStreak: user.predictionStreak ?? 0,
+        accuracy: user.accuracy || '—',
+        joinedDate: user.createdAt
+          ? new Date(user.createdAt).toLocaleDateString([], {
+              month: 'long',
+              year: 'numeric',
+            })
+          : MOCK_USER_PROFILE.joinedDate,
+      },
+      predictionHistory: [],
+    };
   }
-  await delayWithSignal(180, signal);
+  await delayWithSignal(160, signal);
   return {
     profile: structuredClone(MOCK_USER_PROFILE),
     predictionHistory: structuredClone(MOCK_PREDICTION_HISTORY),
@@ -147,16 +128,25 @@ export async function fetchUserProfile({ signal } = {}) {
 }
 
 export async function updateUserProfile(updates, { signal } = {}) {
-  if (isBackendConfigured()) {
-    return apiRequest('/users/me', {
+  const safeUpdates = {};
+  for (const field of ['name', 'username', 'avatar', 'favoriteTeam']) {
+    if (updates[field] !== undefined) {
+      safeUpdates[field] = updates[field];
+    }
+  }
+
+  if (isBackendConfigured() && getAuthToken()) {
+    const data = await apiRequest('/users/me', {
       method: 'PATCH',
-      body: JSON.stringify(updates),
+      body: JSON.stringify(safeUpdates),
       signal,
     });
+    return data?.user;
   }
-  await delayWithSignal(150, signal);
+
+  await delayWithSignal(140, signal);
   return structuredClone({
     ...MOCK_USER_PROFILE,
-    ...updates,
+    ...safeUpdates,
   });
 }
