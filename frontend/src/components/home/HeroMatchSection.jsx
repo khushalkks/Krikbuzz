@@ -7,9 +7,16 @@ import { BallChip } from '../common/BallChip';
 import { Button } from '../common/Button';
 import { ErrorState } from '../common/ErrorState';
 import { HeroSkeleton } from '../common/LoadingState';
+import { LiveStatusBadge } from '../common/LiveStatusBadge';
 import { TeamFlag } from '../common/TeamFlag';
 
-export function HeroMatchSection({ match, isLoading, error, onRetry }) {
+export function HeroMatchSection({
+  match,
+  isLoading,
+  error,
+  onRetry,
+  socketStatus = 'standby',
+}) {
   if (isLoading) {
     return <HeroSkeleton />;
   }
@@ -47,6 +54,7 @@ export function HeroMatchSection({ match, isLoading, error, onRetry }) {
             </Badge>
             <Badge variant="ocean">{match.format}</Badge>
             {match.isDemo && <Badge variant="warning">Demo Fixture</Badge>}
+            <LiveStatusBadge status={socketStatus} />
             <span className="text-xs font-semibold text-[#475569] sm:text-sm">
               {match.series}
             </span>
