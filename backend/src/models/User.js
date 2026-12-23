@@ -61,6 +61,50 @@ const userSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    longestPredictionStreak: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    totalPredictions: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    correctPredictions: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    settledPredictions: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    lastPointsEarnedAt: {
+      type: Date,
+      default: null,
+    },
+    achievementsCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    chatStatus: {
+      type: String,
+      enum: ['ACTIVE', 'MUTED', 'SUSPENDED'],
+      default: 'ACTIVE',
+      index: true,
+    },
+    mutedUntil: {
+      type: Date,
+      default: null,
+    },
+    moderationReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
   },
   {
     timestamps: true,
@@ -104,9 +148,31 @@ export function toSafeUser(userDoc) {
     favoriteTeam: obj.favoriteTeam || 'India (IND)',
     points: obj.points ?? 0,
     predictionStreak: obj.predictionStreak ?? 0,
+    currentPredictionStreak: obj.predictionStreak ?? 0,
+    longestPredictionStreak: obj.longestPredictionStreak ?? 0,
+    totalPredictions: obj.totalPredictions ?? 0,
+    correctPredictions: obj.correctPredictions ?? 0,
+    settledPredictions: obj.settledPredictions ?? 0,
+    accuracyPercentage:
+      (obj.settledPredictions ?? 0) > 0
+        ? Number(
+            (((obj.correctPredictions ?? 0) / obj.settledPredictions) * 100).toFixed(2)
+          )
+        : 0,
+    achievementsCount: obj.achievementsCount ?? 0,
+    lastPointsEarnedAt: obj.lastPointsEarnedAt || null,
+    chatStatus: obj.chatStatus || 'ACTIVE',
+    mutedUntil: obj.mutedUntil || null,
+    moderationReason: obj.moderationReason || '',
     createdAt: obj.createdAt,
     updatedAt: obj.updatedAt,
   };
 }
+
+userSchema.index({
+  points: -1,
+  correctPredictions: -1,
+  lastPointsEarnedAt: 1,
+});
 
 export const User = mongoose.models.User || mongoose.model('User', userSchema);
