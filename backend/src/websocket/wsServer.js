@@ -423,5 +423,80 @@ export function attachWebSocketServer(
     }
   }
 
+  wss.on('connection', (ws, _req, authContext) => {
+    metrics.totalConnectionsAccepted += 1;
+    clientStates.set(ws, {
+      auth: authContext,
+      subscribedMatches: new Set(),
+      bufferingMatches: new Map(),
+      sentEventIds: new Set(),
+      isAlive: true,
+    });
+    metrics.connectedClients = wss.clients.size;
+
+    ws.on('pong', () => {
+      const st = clientStates.get(ws);
+      if (st) st.isAlive = true;
+    });
+
+    ws.on('message', async (rawData) => {
+      let parsed;
+      try {
+        const text =
+          typeof rawData === 'string' ? rawData : rawData.toString('utf8');
+        parsed = JSON.parse(text);
+      } catch {
+        metrics.malformedMessages += 1;
+        sendError(ws, 'MALFORMED_JSON', 'Message must be valid JSON');
+        return;
+      }
+
+      const validated = wsClientMessageSchema.safeParse(parsed);
+      if (!validated.success) {
+        metrics.malformedMessages += 1;
+        sendError(
+          ws,
+          'INVALID_MESSAGE',
+          validated.error.issues.map((i) => i.message).join('; ')
+        );
+        return;
+      }
+
+      const msg = validated.data;
+      if (msg.type === 'PING') {
+        ws.send(
+          JSON.stringify(
+            buildServerEvent({
+              type: WS_SERVER_EVENT_TYPES.PONG,
+              payload: { serverTime: new Date().toISOString() },
+            })
+          )
+        );
+        return;
+      }
+
+      if (msg.type === 'UNSUBSCRIBE_MATCH') {
+        removeSocketFromRoom(ws, msg.matchId);
+        ws.send(
+          JSON.stringify(
+            buildServerEvent({
+              type: WS_SERVER_EVENT_TYPES.UNSUBSCRIBED,
+              matchId: msg.matchId,
+              payload: { unsubscribed: true },
+            })
+          )
+        );
+        return;
+      }
+
+      if (msg.type === 'SUBSCRIBE_MATCH') {
+        await handleSubscribeMatch(ws, msg);
+      }
+    });
+
+    ws.on('close', () => cleanupSocket(ws));
+    ws.on('error', () => cleanupSocket(ws));
+  });
+
   return { wss, metrics, rooms };
 }
