@@ -166,5 +166,31 @@ export function attachWebSocketServer(
     }
   }
 
+  function removeSocketFromRoom(ws, matchId) {
+    const room = rooms.get(matchId);
+    if (room) {
+      room.delete(ws);
+      if (room.size === 0) {
+        rooms.delete(matchId);
+      }
+    }
+    const state = clientStates.get(ws);
+    if (state) {
+      state.subscribedMatches.delete(matchId);
+      state.bufferingMatches.delete(matchId);
+    }
+  }
+
+  function cleanupSocket(ws) {
+    const state = clientStates.get(ws);
+    if (state) {
+      for (const matchId of Array.from(state.subscribedMatches)) {
+        removeSocketFromRoom(ws, matchId);
+      }
+      clientStates.delete(ws);
+    }
+    metrics.connectedClients = wss.clients.size;
+  }
+
   return { wss, metrics, rooms };
 }
