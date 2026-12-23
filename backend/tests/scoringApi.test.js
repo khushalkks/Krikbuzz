@@ -623,4 +623,39 @@ describe('Phase 4 Ball-by-Ball Scoring API & Atomicity', () => {
     expect(stores.innings.get(innings1Id).legalBalls).toBe(5);
   });
 
+  it('rolls back entire scoring transaction if audit logging fails', async () => {
+    // Score 1 valid delivery first
+    await request(app)
+      .post(`/api/admin/matches/${matchId}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        striker: kohliId,
+        nonStriker: rohitId,
+        bowler: cumminsId,
+        batterRuns: 6,
+      });
+
+    expect(stores.balls.size).toBe(1);
+    expect(stores.matches.get(matchId).nextSequenceNumber).toBe(1);
+
+    // Inject failure during audit creation
+    failNextAuditInsert = true;
+    const failedRes = await request(app)
+      .post(`/api/admin/matches/${matchId}/innings/${innings1Id}/balls`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        striker: kohliId,
+        nonStriker: rohitId,
+        bowler: cumminsId,
+        batterRuns: 4,
+      });
+    expect(failedRes.status).toBe(500);
+
+    // Verify complete rollback
+    expect(stores.balls.size).toBe(1);
+    expect(stores.innings.get(innings1Id).totalRuns).toBe(6);
+    expect(stores.innings.get(innings1Id).legalBalls).toBe(1);
+    expect(stores.matches.get(matchId).nextSequenceNumber).toBe(1);
+  });
+
 });
