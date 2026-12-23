@@ -78,6 +78,34 @@ const inningsSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    fallOfWickets: {
+      type: [
+        {
+          _id: false,
+          wicketNumber: { type: Number, required: true, min: 1 },
+          score: { type: Number, required: true, min: 0 },
+          over: { type: String, required: true },
+          legalBalls: { type: Number, required: true, min: 0 },
+          dismissedPlayer: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Player',
+            required: true,
+          },
+          dismissalType: { type: String, required: true },
+          ball: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Ball',
+            default: null,
+          },
+        },
+      ],
+      default: [],
+    },
+    lastSequenceNumber: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     inningsStatus: {
       type: String,
       enum: {
