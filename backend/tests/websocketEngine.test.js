@@ -576,4 +576,33 @@ describe('Phase 5 Real-Time WebSocket Engine, Outbox & Replay', () => {
     ).rejects.toThrow();
   });
 
+  it('enforces short-lived single-use WS tickets, rejects malformed messages, and rejects unauthenticated ticket requests', async () => {
+    const unauth = await request(app).post('/api/auth/ws-ticket');
+    expect(unauth.status).toBe(401);
+
+    const ticketRes = await request(app)
+      .post('/api/auth/ws-ticket')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(ticketRes.status).toBe(201);
+    const { ticket } = ticketRes.body;
+
+    // First use succeeds
+    const { ws, messages } = await connectWsClient(handle.port, {
+      query: `ticket=${encodeURIComponent(ticket)}`,
+    });
+    openClients.push(ws);
+
+    // Reusing single-use ticket fails
+    await expect(
+      connectWsClient(handle.port, {
+        query: `ticket=${encodeURIComponent(ticket)}`,
+      })
+    ).rejects.toThrow();
+
+    // Malformed & unauthorized broadcast messages get structured ERROR, never broadcast
+    ws.send('{invalid-json');
+    ws.send(JSON.stringify({ type: 'BALL_RECORDED', payload: { hacked: true } }));
+    await waitForCondition(() => messages.filter((m) => m.type === 'ERROR').length >= 2);
+  });
+
 });
