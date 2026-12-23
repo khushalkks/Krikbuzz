@@ -85,6 +85,12 @@ const matchSchema = new mongoose.Schema(
       ref: 'Team',
       default: null,
     },
+    tournament: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Tournament',
+      default: null,
+      index: true,
+    },
     resultDescription: {
       type: String,
       trim: true,
@@ -143,6 +149,7 @@ matchSchema.pre('validate', function validateTeams(next) {
 
 matchSchema.index({ status: 1, format: 1, startTime: 1 });
 matchSchema.index({ teamA: 1, teamB: 1 });
+matchSchema.index({ tournament: 1, startTime: 1 });
 
 export const Match =
   mongoose.models.Match || mongoose.model('Match', matchSchema);
