@@ -109,9 +109,76 @@ export function createOutboxPublisher({
             rememberPublished(evt.eventId);
             processedCount += 1;
             if (metrics) metrics.eventsPublished += 1;
-          } catch (err) { /* handled next */ }
+          } catch (err) {
+            blockedMatches.add(matchKey);
+            const nextRetry = (Number(evt.retryCount) || 0) + 1;
+            if (metrics) {
+              metrics.publishRetries += 1;
+              if (nextRetry >= maxRetries) {
+                metrics.publishFailures += 1;
+              }
+            }
+            await OutboxEvent.updateOne(
+              { _id: evt._id },
+              {
+                $set: {
+                  retryCount: nextRetry,
+                  lastError: err?.message || 'Outbox fan-out failure',
+                },
+              }
+            );
+            logWsEvent('error', 'outbox_publish_failed', {
+              eventId: evt.eventId,
+              matchId: matchKey,
+              sequenceNumber: evt.sequenceNumber,
+              retryCount: nextRetry,
+              error: err?.message,
+            });
+          }
         }
-      } finally { inFlightPromise = null; }
+      } finally {
+        inFlightPromise = null;
+        if (rerunRequested) {
+          rerunRequested = false;
+          // Drain events committed while this batch was executing
+          await processOnce();
+        }
+      }
+      return processedCount;
     })();
+
+    return inFlightPromise;
   }
+
+  const unregister = registerOutboxWakeupListener(() => {
+    processOnce().catch(() => {});
+  });
+
+  function start() {
+    if (timer) return;
+    timer = setInterval(() => {
+      processOnce().catch(() => {});
+    }, pollIntervalMs);
+    if (typeof timer.unref === 'function') {
+      timer.unref();
+    }
+  }
+
+  async function stop() {
+    unregister();
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    if (inFlightPromise) {
+      await inFlightPromise.catch(() => {});
+    }
+  }
+
+  return {
+    start,
+    stop,
+    processOnce,
+    flush: processOnce,
+  };
 }
