@@ -420,7 +420,7 @@ export async function undoLastDelivery({ matchId, inningsId, reason, user }) {
   assertValidObjectId(matchId, 'matchId');
   assertValidObjectId(inningsId, 'inningsId');
 
-  return runInTransaction(async (session) => {
+  const result = await runInTransaction(async (session) => {
     const match = await Match.findById(matchId).session(session);
     if (!match) {
       throw new ApiError('Match not found', HTTP_STATUS.NOT_FOUND);
@@ -537,13 +537,33 @@ export async function undoLastDelivery({ matchId, inningsId, reason, user }) {
       { session }
     );
 
+    const summaryPayload = buildInningsSummaryPayload(innings);
+
+    await enqueueOutboxEvent({
+      matchId,
+      sequenceNumber: auditSequenceNumber,
+      eventType: WS_SERVER_EVENT_TYPES.BALL_UNDONE,
+      payload: {
+        inningsId: String(inningsId),
+        undoneBallId: String(targetBall._id),
+        undoneSequenceNumber: targetBall.sequenceNumber,
+        reason,
+        summary: summaryPayload,
+        scorecard,
+      },
+      session,
+    });
+
     return {
       undoneBall: targetBall,
       audit: auditEntry,
-      summary: buildInningsSummaryPayload(innings),
+      summary: summaryPayload,
       scorecard,
     };
   });
+
+  notifyOutboxCommitted();
+  return result;
 }
 
 function buildInningsSummaryPayload(innings) {
