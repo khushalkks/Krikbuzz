@@ -498,5 +498,81 @@ export function attachWebSocketServer(
     ws.on('error', () => cleanupSocket(ws));
   });
 
+  const upgradeHandler = async (req, socket, head) => {
+    try {
+      const reqUrl = new URL(req.url || '/', 'http://localhost');
+      if (reqUrl.pathname !== wsPath) {
+        rejectUpgrade(socket, 404, 'Not Found', 'Unknown WebSocket endpoint');
+        return;
+      }
+
+      const origin = String(req.headers.origin || '').trim().replace(/\/$/, '');
+      if (!origin || (allowedOrigins.size > 0 && !allowedOrigins.has(origin))) {
+        metrics.rejectedOrigins += 1;
+        rejectUpgrade(
+          socket,
+          403,
+          'Forbidden',
+          'Origin not permitted for WebSocket connection'
+        );
+        return;
+      }
+
+      if (wss.clients.size >= maxConnections) {
+        metrics.rejectedCapacity += 1;
+        rejectUpgrade(
+          socket,
+          503,
+          'Service Unavailable',
+          'WebSocket connection capacity reached'
+        );
+        return;
+      }
+
+      // Reject any attempt to pass long-lived JWT in WS query parameters
+      if (reqUrl.searchParams.has('token') || reqUrl.searchParams.has('jwt')) {
+        metrics.rejectedTickets += 1;
+        rejectUpgrade(
+          socket,
+          401,
+          'Unauthorized',
+          'Long-lived JWTs are not permitted in WebSocket URLs; request a single-use ticket via POST /api/auth/ws-ticket'
+        );
+        return;
+      }
+
+      let authContext = {
+        authenticated: false,
+        role: 'VIEWER',
+        userId: null,
+      };
+
+      const ticket = reqUrl.searchParams.get('ticket');
+      if (ticket !== null) {
+        try {
+          authContext = await consumeWsTicket(ticket);
+        } catch (err) {
+          metrics.rejectedTickets += 1;
+          rejectUpgrade(
+            socket,
+            401,
+            'Unauthorized',
+            err?.message || 'Invalid WebSocket ticket'
+          );
+          return;
+        }
+      }
+
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        wss.emit('connection', ws, req, authContext);
+      });
+    } catch (err) {
+      logWsEvent('error', 'ws_upgrade_error', { error: err?.message });
+      rejectUpgrade(socket, 500, 'Internal Server Error', 'Upgrade error');
+    }
+  };
+
+  httpServer.on('upgrade', upgradeHandler);
+
   return { wss, metrics, rooms };
 }
