@@ -11,6 +11,14 @@ import { enqueueOutboxEvent } from '../utils/outboxHelper.js';
 import { runInTransaction } from '../utils/transaction.js';
 import { notifyOutboxCommitted } from '../websocket/outboxPublisher.js';
 import {
+  handleDeliveryPredictionLifecycle,
+  isPredictionStoreAvailable,
+} from './predictionService.js';
+import { invalidateLeaderboardsAfterSettlement } from './leaderboardService.js';
+import { scheduleBallCommentaryJob } from '../jobs/aiCommentary.job.js';
+import { aiCacheService } from '../modules/ai/ai.cache.service.js';
+import { reconcilePredictionAfterBallChange } from './predictionSettlementService.js';
+import {
   buildDefaultCommentary,
   calculateInningsScorecard,
   toNumericOvers,
@@ -401,6 +409,14 @@ export async function submitDelivery({
       session,
     });
 
+    await handleDeliveryPredictionLifecycle({
+      match: updatedMatch,
+      innings,
+      ballOverIndex: evaluation.overNumber,
+      overCompleted: evaluation.overCompleted,
+      session,
+    });
+
     return {
       deduplicated: false,
       ball: createdBall,
@@ -410,7 +426,15 @@ export async function submitDelivery({
   });
 
   if (!result.deduplicated) {
+    invalidateLeaderboardsAfterSettlement({ matchId });
+    aiCacheService.invalidateMatch(matchId);
     notifyOutboxCommitted();
+    scheduleBallCommentaryJob({
+      matchId,
+      inningsId,
+      ballId: result.ball?._id,
+      sequenceNumber: result.ball?.sequenceNumber,
+    });
   }
 
   return result;
@@ -554,6 +578,16 @@ export async function undoLastDelivery({ matchId, inningsId, reason, user }) {
       session,
     });
 
+    if (isPredictionStoreAvailable()) {
+      await reconcilePredictionAfterBallChange({
+        matchId,
+        inningsId,
+        affectedBallOverIndex: targetBall.overNumber,
+        reason,
+        session,
+      });
+    }
+
     return {
       undoneBall: targetBall,
       audit: auditEntry,
@@ -562,6 +596,8 @@ export async function undoLastDelivery({ matchId, inningsId, reason, user }) {
     };
   });
 
+  invalidateLeaderboardsAfterSettlement({ matchId });
+  aiCacheService.invalidateMatch(matchId);
   notifyOutboxCommitted();
   return result;
 }

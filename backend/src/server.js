@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import app from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { env } from './config/env.js';
+import { recoverPendingCommentaryJobs } from './jobs/aiCommentary.job.js';
 import { attachWebSocketServer } from './websocket/wsServer.js';
 
 export async function startServer({
@@ -16,6 +17,7 @@ export async function startServer({
 
   if (dbResult.connected) {
     console.info(`[db] ${dbResult.message}`);
+    recoverPendingCommentaryJobs().catch(() => {});
   } else if (dbResult.status === 'unconfigured') {
     console.warn(`[db] ${dbResult.message}`);
   } else {
