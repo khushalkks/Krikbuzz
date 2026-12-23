@@ -285,6 +285,18 @@ Response (`201 Created`):
 ### Phase 5 Real-Time WebSocket Engine (`/ws`)
 See [docs/WEBSOCKET.md](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/docs/WEBSOCKET.md) for the complete Phase 5 architecture, single-use `POST /api/auth/ws-ticket` authentication, `OutboxEvent` publisher contract, replay/snapshot gap recovery, environment configuration (`WS_PATH`), and multi-browser verification steps.
 
+### Phase 6 Smart Cricket Prediction Engine (`/api/predictions`)
+See [docs/PREDICTIONS.md](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/docs/PREDICTIONS.md) for next-over prediction buckets, server-authoritative locking, automatic over round generation, idempotent settlement, streak/accuracy calculations, undo/correction reconciliation, and WebSocket event contracts.
+
+### Phase 7 Leaderboard, Tournament & Achievement System (`/api/leaderboard`)
+See [docs/LEADERBOARD.md](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/docs/LEADERBOARD.md) for Global, Weekly (UTC), Monthly (UTC), Tournament, and Match-wise ranking rules, competition tie-breaking, achievement milestones, TTL caching/invalidation, and WebSocket events.
+
+### Phase 8 Fan Zone, Real-Time Live Chat & AI Moderation (`/api/chat`)
+See [docs/FAN_ZONE.md](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/docs/FAN_ZONE.md) for `MATCH_ROOM` / `TOURNAMENT_ROOM` / `GENERAL_FAN_ZONE` architecture, cursor pagination, replies & mentions, reactions, layered deterministic + Gemini AI moderation, sliding-window anti-spam limits, live polls, moderator RBAC actions (`/api/admin/chat/*`), and WebSocket room events.
+
+### Phase 9 AI Cricket Intelligence Engine (`/api/ai`)
+See [docs/AI_CRICKET_INTELLIGENCE.md](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/docs/AI_CRICKET_INTELLIGENCE.md) for `@google/genai` integration, `MatchContextBuilder`, prioritized asynchronous commentary + restart recovery, Ask the Match grounded conversations & prompt-injection defense, match summaries, player/team analysis, turning-point detection, caching/rate-limiting, and deterministic fallback behavior.
+
 ---
 
 ## Development Commands
