@@ -1,48 +1,30 @@
 # Krikbuzz Live — Backend Status Report
 
 **Updated:** 2026-12-23  
-**Current Phase:** Phase 4 — Ball-by-Ball Cricket Scoring Engine (Complete)
+**Current Phase:** Phase 5 — Real-Time WebSocket Engine (Complete)
 
 ---
 
 ## 1. Completed Work
 
-### Phase 1, Phase 2 & Phase 3 (Preserved & Verified)
-- **Foundation & Security**: Express app, Helmet, CORS, Morgan, rate limiting, Zod env config, MongoDB Atlas connection (`mongoose`), `/api/health`, centralized error handler, graceful shutdown.
-- **Auth & RBAC**: `User` model (`bcryptjs` + `toSafeUser()`), JWT auth, RBAC (`USER`, `SCORER`, `ADMIN`), `/api/auth/*`, `/api/users/me`, `seed:admin`, and frontend `AuthProvider` + `ProtectedRoute`.
-- **Match Management**: `Team`, `Player`, `Match`, and `Innings` Mongoose models, `/api/teams/*`, `/api/players/*`, `/api/matches/*`, `/api/admin/*` CRUD, and `seed:matches`.
+### Phases 1–4 (Preserved & Verified)
+- Express foundation, Helmet, CORS, Morgan, rate limiting, Zod env config, MongoDB Atlas connection (`mongoose`), `/api/health`, centralized error handler, graceful shutdown.
+- `User` model, JWT auth, RBAC (`USER`, `SCORER`, `ADMIN`), `/api/auth/*`, `/api/users/me`.
+- Cricket entities (`Team`, `Player`, `Match`, `Innings`, `Ball`, `ScoringAudit`), atomic scoring service, non-destructive undo, and Match Centre scorecard/commentary integration.
 
-### Phase 4 — Ball-by-Ball Cricket Scoring Engine
-- **Constants & Extended Models**:
-  - Updated [appConstants.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/constants/appConstants.js) with `USER_ROLES.SCORER`, `EXTRA_TYPES` (`NONE`, `WIDE`, `NO_BALL`, `BYE`, `LEG_BYE`, `PENALTY`), `LEGAL_EXTRA_TYPES`, `WICKET_TYPES`, `BOWLER_CREDITED_WICKETS`, and `SCORING_AUDIT_ACTIONS`.
-  - Updated [Match.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/Match.js) with `nextSequenceNumber` atomic match-level sequence counter.
-  - Updated [Innings.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/Innings.js) with `extrasBreakdown`, `currentStriker`, `currentNonStriker`, `currentBowler`, `partnershipRuns`, `partnershipBalls`, `fallOfWickets`, and `lastSequenceNumber`.
-  - Created [Ball.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/Ball.js) with unique `{ match, sequenceNumber }` index, unique partial `{ match, idempotencyKey }` index, non-destructive undo metadata (`isUndone`, `undoneAt`, `undoneBy`, `undoReason`), and derived crease state (`nextStriker`, `nextNonStriker`).
-  - Created [ScoringAudit.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/ScoringAudit.js) recording `BALL_RECORDED`, `BALL_UNDONE`, and `BALL_CORRECTED` entries with `previousState`, `newState`, `performedBy`, `reason`, and `timestamp`.
-- **Authoritative Cricket Scoring Engine & Validators**:
-  - [scoringEngine.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/services/scoringEngine.js): validates delivery extras/wicket combinations, derives `isLegalDelivery`, `totalRuns`, `overNumber`/`deliveryNumber`, strike rotation & end-of-over swaps, bowler wicket credits (`BOWLED`, `CAUGHT`, `LBW`, `STUMPED`, `HIT_WICKET`), retired hurt vs. team wickets, maiden overs, batter strike rates, bowler economies, extras breakdowns, fall of wickets, partnership totals, and zero-denominator guards.
-  - [scoringValidators.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/validators/scoringValidators.js): Zod validation for delivery submission, undo reason, and paginated ball history queries.
-- **Atomic Scoring Service, Controller & Routes**:
-  - [scoringService.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/services/scoringService.js): executes delivery submission and non-destructive undo inside `runInTransaction()`, validates `LIVE` match / `IN_PROGRESS` innings / squad membership, deduplicates `Idempotency-Key` retries, allocates monotonic `nextSequenceNumber` via `Match.findOneAndUpdate($inc)`, persists `Ball`, recomputes `Innings` aggregates atomically, and logs `ScoringAudit`.
-  - [scoringController.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/controllers/scoringController.js), [adminRoutes.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/routes/adminRoutes.js) (`ADMIN` or `SCORER` on scoring routes; `ADMIN` strictly enforced on all other admin routes), [matchRoutes.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/routes/matchRoutes.js).
-- **Frontend Match Centre Integration**:
-  - Updated [matchService.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/services/matchService.js) (`fetchMatchCentreData`) to consume `/matches/:matchId/innings/:inningsId/scorecard` and `/balls` into [ScoreboardHeader.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/ScoreboardHeader.jsx), [OverviewTab.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/OverviewTab.jsx), [ScorecardTab.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/ScorecardTab.jsx), [CommentaryTab.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/CommentaryTab.jsx), and [AnalyticsTab.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/AnalyticsTab.jsx) while retaining clean mock fallbacks.
+### Phase 5 — Real-Time WebSocket Engine, Transactional Outbox & Replay
+- **WebSocket Server & Authentication**:
+  - [wsServer.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/websocket/wsServer.js) attached directly to the shared Express HTTP server in [server.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/server.js) at `WS_PATH` (`/ws`), enforcing `Origin` checks, max connections (`1000`), max payload (`16 KiB`), Zod client schema validation (`wsValidators.js`), heartbeat ping/pong, and clean shutdown.
+  - Short-lived single-use WebSocket ticket issuance via `POST /api/auth/ws-ticket` ([WsTicket.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/WsTicket.js), [wsTicketService.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/services/wsTicketService.js)); rejects `?token=`/`?jwt=` query parameters.
+- **Transactional Outbox & Reliable Publisher**:
+  - [OutboxEvent.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/models/OutboxEvent.js) & [outboxHelper.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/utils/outboxHelper.js) persist `PENDING` events atomically inside `submitDelivery`, `undoLastDelivery`, `updateMatch`, `createInnings`, and `updateInnings` transactions.
+  - [outboxPublisher.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/websocket/outboxPublisher.js) publishes strictly in ascending per-match `sequenceNumber` order AFTER database commit (`notifyOutboxCommitted()`), retries transient failures without letting sequence `N+1` jump past failed `N`, deduplicates `eventId`, and logs metrics via [wsMetrics.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/src/websocket/wsMetrics.js).
+- **Race-Free Subscription, Replay & Snapshot Recovery**:
+  - Installs per-match live buffering prior to reading the committed sequence watermark, streams `REPLAY_STARTED` -> contiguous missed `OutboxEvent` batches -> `REPLAY_COMPLETED` -> buffered live events `> watermark` -> `SUBSCRIBED`, and falls back to authoritative `MATCH_SNAPSHOT` whenever no sequence is supplied or history contains a gap.
+- **Frontend WebSocket & Live UI Integration**:
+  - Upgraded [useLiveSocket.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/hooks/useLiveSocket.js) with `CONNECTING`/`CONNECTED`/`RECONNECTING`/`DISCONNECTED` states, exponential backoff with jitter, heartbeat/stale checks, duplicate `eventId`/sequence filtering, sequence-gap recovery, and [LiveStatusBadge.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/common/LiveStatusBadge.jsx) (`Live` / `Reconnecting` / `Offline`).
+  - Integrated real-time updates across [MatchCentrePage.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/pages/MatchCentrePage.jsx), [ScoreboardHeader.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/match-centre/ScoreboardHeader.jsx), [LiveMatchesPage.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/pages/LiveMatchesPage.jsx), [HomePage.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/pages/HomePage.jsx), and [HeroMatchSection.jsx](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/components/home/HeroMatchSection.jsx) via [matchService.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/services/matchService.js).
+- **Documentation**: Created [WEBSOCKET.md](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/docs/WEBSOCKET.md) and updated [README.md](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/README.md).
 
 ---
 
-## 2. Verification Results
-
-| Suite | Command | Result |
-| --- | --- | --- |
-| **Backend Tests** | `cd backend && npm test` | **Passed** — 6 test files, **35/35 tests passed** (`scoringEngine.test.js`: 4, `scoringApi.test.js`: 6, `matchesAndAdmin.test.js`: 7, `auth.test.js`: 12, `healthAndApp.test.js`: 3, `databaseAndServer.test.js`: 3) |
-| **Frontend Tests** | `cd frontend && npm test` | **Passed** — 6 test files, **10/10 tests passed** (includes `matchServiceAdapter.test.js` Phase 3 & Phase 4 adapter tests) |
-| **Frontend Linter** | `cd frontend && npm run lint` | **Passed** — `oxlint` 0 warnings, 0 errors across 63 files |
-| **Frontend Build** | `cd frontend && npm run build` | **Passed** — `vite build` succeeded |
-
----
-
-## 3. Known Limitations & Phase 5+ Pending Tasks
-
-- **Real-Time WebSocket Broadcasting (Phase 5)**: Phase 4 updates persisted MongoDB scoring state, match sequences, and audit trails; live WebSocket fan-out and replay over `ws` (using `sequenceNumber`) will be implemented in Phase 5.
-- **In-Memory Transactional Test Suite**: `backend/tests/scoringApi.test.js` validates `runInTransaction`, snapshot rollback, concurrency, and unique sequence/idempotency constraints against an isolated stateful mock store because MongoDB Memory Server is not installed in this environment. Running against a MongoDB Atlas replica set is recommended for integration smoke checks.
-- **Predictions, Leaderboard, Fan Zone & Ask AI**: Frontend pages continue using local mock services until their Phase 5+ backend endpoints are implemented.
