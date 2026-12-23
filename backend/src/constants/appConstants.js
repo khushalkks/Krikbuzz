@@ -101,3 +101,27 @@ export const WS_SERVER_EVENT_TYPES = Object.freeze({
   PONG: 'PONG',
 });
 
+export const WS_CLIENT_MESSAGE_TYPES = Object.freeze([
+  'SUBSCRIBE_MATCH',
+  'UNSUBSCRIBE_MATCH',
+  'PING',
+]);
+
+export const WS_LIMITS = Object.freeze({
+  MAX_PAYLOAD_BYTES: 16 * 1024,
+  MAX_CONNECTIONS: 1000,
+  TICKET_TTL_SECONDS: 60,
+  HEARTBEAT_INTERVAL_MS: 25000,
+  REPLAY_BATCH_SIZE: 50,
+  MAX_OUTBOX_RETRIES: 10,
+});
+
+export const RATE_LIMIT_CONFIG = Object.freeze({
+  WINDOW_MS: 15 * 60 * 1000, // 15 minutes
+  MAX_REQUESTS: 100,
+});
+
+export const AUTH_RATE_LIMIT_CONFIG = Object.freeze({
+  WINDOW_MS: 15 * 60 * 1000, // 15 minutes
+  MAX_ATTEMPTS: 20,
+});
