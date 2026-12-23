@@ -87,3 +87,27 @@ Server execution sequence:
 
 ---
 
+## 6. Scaling & Limitations
+
+- **Single-Instance vs. Multi-Instance**: In-memory room maps (`rooms`) notify clients connected to THIS Node.js process. Running multiple horizontal backend instances requires replacing local `publishEventFn` fan-out in `backend/src/websocket/outboxPublisher.js` with a Redis Pub/Sub adapter (reusing the same `OutboxEvent` sequence & replay contract).
+- **Standalone MongoDB Fallback**: Full multi-document atomicity requires MongoDB replica sets (such as MongoDB Atlas). Without a replica set (`transaction.js`), operations execute sequentially and `OutboxEvent` still provides polling recovery, without multi-collection rollback guarantees.
+
+---
+
+## 7. Local & Manual Browser Testing
+
+```powershell
+# Automated backend tests (including 18-scenario Phase 5 WS suite)
+cd backend; npm test
+
+# Automated frontend tests & lint
+cd frontend; npm test; npm run lint
+```
+
+### Manual Multi-Browser Verification
+1. Set `PORT=5000`, `CLIENT_URL=http://localhost:5173`, `WS_PATH=/ws` in `backend/.env` and `VITE_API_BASE_URL=http://localhost:5000/api`, `VITE_WS_URL=ws://localhost:5000/ws` in `frontend/.env`.
+2. Start backend (`cd backend; npm run dev`) and frontend (`cd frontend; npm run dev`).
+3. Open the same live match in Browser A (Admin) and Browser B (Viewer).
+4. Record a ball via `POST /api/admin/matches/:matchId/innings/:inningsId/balls`; verify Browser B updates immediately without page refresh.
+5. Take Browser B offline in DevTools Network, record additional balls, then bring Browser B back online — verify `Reconnecting` -> `Live` transition and ordered replay of missed balls without duplicates.
+6. Restart the backend process — verify Browser B reconnects cleanly via exponential backoff and recovers state via replay/snapshot.
