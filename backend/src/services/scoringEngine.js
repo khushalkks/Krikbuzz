@@ -319,3 +319,204 @@ export function buildDefaultCommentary(delivery, playersById = {}) {
   return `${base}, ${delivery.batterRuns} run${delivery.batterRuns === 1 ? '' : 's'}.`;
 }
 
+export function calculateInningsScorecard({
+  innings,
+  balls = [],
+  playersById = {},
+}) {
+  const activeBalls = [...balls]
+    .filter((ball) => !ball.isUndone)
+    .sort((a, b) => a.sequenceNumber - b.sequenceNumber);
+
+  let totalRuns = 0;
+  let wickets = 0;
+  let legalBalls = 0;
+  let extras = 0;
+  const extrasBreakdown = {
+    wides: 0,
+    noBalls: 0,
+    byes: 0,
+    legByes: 0,
+    penalty: 0,
+  };
+
+  let partnershipRuns = 0;
+  let partnershipBalls = 0;
+  let lastSequenceNumber = 0;
+
+  const batterMap = new Map();
+  const bowlerMap = new Map();
+  const fallOfWickets = [];
+  const overMap = new Map();
+  const bowlerOverTracking = new Map();
+
+  const ensureBatter = (playerId) => {
+    const id = String(playerId);
+    if (!batterMap.has(id)) {
+      const player = playersById[id] || {};
+      batterMap.set(id, {
+        playerId: id,
+        name: player.fullName || player.shortName || 'Unknown Batter',
+        shortName: player.shortName || player.fullName || id.slice(-4),
+        runs: 0,
+        balls: 0,
+        fours: 0,
+        sixes: 0,
+        strikeRate: 0,
+        isOut: false,
+        status: 'not_out',
+        dismissalText: 'not out',
+      });
+    }
+    return batterMap.get(id);
+  };
+
+  const ensureBowler = (playerId) => {
+    const id = String(playerId);
+    if (!bowlerMap.has(id)) {
+      const player = playersById[id] || {};
+      bowlerMap.set(id, {
+        playerId: id,
+        name: player.fullName || player.shortName || 'Unknown Bowler',
+        shortName: player.shortName || player.fullName || id.slice(-4),
+        legalBalls: 0,
+        overs: '0.0',
+        oversDecimal: 0,
+        maidens: 0,
+        runs: 0,
+        wickets: 0,
+        wides: 0,
+        noBalls: 0,
+        economy: 0,
+      });
+    }
+    return bowlerMap.get(id);
+  };
+
+  for (const ball of activeBalls) {
+    lastSequenceNumber = ball.sequenceNumber;
+    const ballRuns = Number(ball.totalRuns) || 0;
+    const ballBatterRuns = Number(ball.batterRuns) || 0;
+    const ballExtras = Number(ball.extras) || 0;
+
+    totalRuns += ballRuns;
+    extras += ballExtras;
+
+    if (ball.extraType === 'WIDE') extrasBreakdown.wides += ballExtras;
+    else if (ball.extraType === 'NO_BALL') extrasBreakdown.noBalls += ballExtras;
+    else if (ball.extraType === 'BYE') extrasBreakdown.byes += ballExtras;
+    else if (ball.extraType === 'LEG_BYE') extrasBreakdown.legByes += ballExtras;
+    else if (ball.extraType === 'PENALTY') extrasBreakdown.penalty += ballExtras;
+
+    if (ball.isLegalDelivery) {
+      legalBalls += 1;
+    }
+
+    partnershipRuns += ballRuns;
+    if (doesBatterFaceBall(ball.extraType)) {
+      partnershipBalls += 1;
+    }
+
+    const striker = ensureBatter(ball.striker);
+    ensureBatter(ball.nonStriker);
+
+    if (doesBatterFaceBall(ball.extraType)) {
+      striker.balls += 1;
+    }
+    if (ball.extraType === 'NONE' || ball.extraType === 'NO_BALL') {
+      striker.runs += ballBatterRuns;
+      if (ballBatterRuns === 4) striker.fours += 1;
+      if (ballBatterRuns === 6) striker.sixes += 1;
+    }
+
+    const bowler = ensureBowler(ball.bowler);
+    const conceded = calculateBowlerConcededRuns(ball);
+    bowler.runs += conceded;
+    if (ball.isLegalDelivery) {
+      bowler.legalBalls += 1;
+    }
+    if (ball.extraType === 'WIDE') bowler.wides += ballExtras;
+    if (ball.extraType === 'NO_BALL') bowler.noBalls += 1;
+
+    const overKey = Number(ball.overNumber);
+    if (!overMap.has(overKey)) {
+      overMap.set(overKey, {
+        overNumber: overKey + 1,
+        overLabel: `Ov ${overKey + 1}`,
+        runs: 0,
+        wickets: 0,
+        cumulativeRuns: totalRuns,
+        cumulativeWickets: wickets,
+      });
+    }
+    const overStat = overMap.get(overKey);
+    overStat.runs += ballRuns;
+
+    const bowlerOverKey = `${String(ball.bowler)}:${overKey}`;
+    if (!bowlerOverTracking.has(bowlerOverKey)) {
+      bowlerOverTracking.set(bowlerOverKey, {
+        bowlerId: String(ball.bowler),
+        legalBallsInOver: 0,
+        runsInOver: 0,
+      });
+    }
+    const bowlerOver = bowlerOverTracking.get(bowlerOverKey);
+    bowlerOver.runsInOver += conceded;
+    if (ball.isLegalDelivery) {
+      bowlerOver.legalBallsInOver += 1;
+    }
+
+    if (ball.isWicket) {
+      if (doesWicketCreditBowler(ball.wicketType)) {
+        bowler.wickets += 1;
+      }
+      if (ball.dismissedPlayer) {
+        const dismissedBatter = ensureBatter(ball.dismissedPlayer);
+        dismissedBatter.dismissalText = formatDismissalText(ball, playersById);
+        if (ball.wicketType === 'RETIRED_HURT') {
+          dismissedBatter.isOut = false;
+          dismissedBatter.status = 'retired_hurt';
+        } else {
+          dismissedBatter.isOut = true;
+          dismissedBatter.status = 'out';
+        }
+      }
+
+      if (doesWicketCountForTeam(ball.wicketType)) {
+        wickets += 1;
+        overStat.wickets += 1;
+        fallOfWickets.push({
+          wicketNumber: wickets,
+          score: totalRuns,
+          over: formatOversFromLegalBalls(legalBalls),
+          legalBalls,
+          dismissedPlayer: ball.dismissedPlayer
+            ? String(ball.dismissedPlayer)
+            : null,
+          dismissedPlayerName:
+            (ball.dismissedPlayer &&
+              (playersById[String(ball.dismissedPlayer)]?.shortName ||
+                playersById[String(ball.dismissedPlayer)]?.fullName)) ||
+            null,
+          dismissalType: ball.wicketType,
+          ball: ball._id ? String(ball._id) : null,
+        });
+        partnershipRuns = 0;
+        partnershipBalls = 0;
+      }
+    }
+
+    overStat.cumulativeRuns = totalRuns;
+    overStat.cumulativeWickets = wickets;
+  }
+
+  for (const tracker of bowlerOverTracking.values()) {
+    if (tracker.legalBallsInOver === 6 && tracker.runsInOver === 0) {
+      const bowler = bowlerMap.get(tracker.bowlerId);
+      if (bowler) bowler.maidens += 1;
+    }
+  }
+
+
+  return { totalRuns, wickets, legalBalls, extras, extrasBreakdown };
+}
