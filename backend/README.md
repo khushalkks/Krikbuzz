@@ -282,6 +282,9 @@ Response (`201 Created`):
 }
 ```
 
+### Phase 5 Real-Time WebSocket Engine (`/ws`)
+See [docs/WEBSOCKET.md](file:///c:/Users/ps034/OneDrive/Desktop/Criket/backend/docs/WEBSOCKET.md) for the complete Phase 5 architecture, single-use `POST /api/auth/ws-ticket` authentication, `OutboxEvent` publisher contract, replay/snapshot gap recovery, environment configuration (`WS_PATH`), and multi-browser verification steps.
+
 ---
 
 ## Development Commands
