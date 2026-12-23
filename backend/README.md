@@ -239,6 +239,49 @@ Response (`201 Created`):
 }
 ```
 
+### Phase 4 Ball-by-Ball Scoring & Scorecard Endpoints
+- `GET /api/matches/:matchId/innings/:inningsId/balls` — Paginated ball-by-ball history (`page`, `limit`, `order`, `includeUndone`).
+- `GET /api/matches/:matchId/innings/:inningsId/scorecard` — Authoritative persisted scorecard (`totalRuns`, `wickets`, `overs`, `legalBalls`, `runRate`, `extrasBreakdown`, `batterStats`, `bowlingStats`, `fallOfWickets`, `partnership`, `currentCrease`, `overProgression`).
+- `GET /api/matches/:matchId/innings/:inningsId/summary` — Latest persisted innings summary.
+- `POST /api/admin/matches/:matchId/innings/:inningsId/balls` *(`ADMIN` or `SCORER`, optional `Idempotency-Key` header)* — Submit one delivery atomically inside a transaction.
+- `POST /api/admin/matches/:matchId/innings/:inningsId/undo-last-ball` *(`ADMIN` or `SCORER`)* — Non-destructive undo of the latest active delivery with audit entry.
+
+#### Example `POST /api/admin/matches/:matchId/innings/:inningsId/balls`
+Request (`Idempotency-Key: ov-1-ball-4`):
+```json
+{
+  "striker": "665000000000000000000101",
+  "nonStriker": "665000000000000000000102",
+  "bowler": "665000000000000000000201",
+  "batterRuns": 4,
+  "extraType": "NONE",
+  "isWicket": false
+}
+```
+Response (`201 Created`):
+```json
+{
+  "success": true,
+  "deduplicated": false,
+  "ball": {
+    "sequenceNumber": 4,
+    "overNumber": 0,
+    "deliveryNumber": 4,
+    "batterRuns": 4,
+    "extras": 0,
+    "totalRuns": 4,
+    "isLegalDelivery": true
+  },
+  "scorecard": {
+    "totalRuns": 18,
+    "wickets": 0,
+    "legalBalls": 4,
+    "overs": "0.4",
+    "runRate": "27.00"
+  }
+}
+```
+
 ---
 
 ## Development Commands
