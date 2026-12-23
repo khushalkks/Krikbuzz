@@ -557,4 +557,23 @@ describe('Phase 5 Real-Time WebSocket Engine, Outbox & Replay', () => {
     }
   });
 
+  it('connects with valid origin, handles PING/PONG, rejects invalid origins, and rejects JWT query params', async () => {
+    const { ws, messages } = await connectWsClient(handle.port);
+    openClients.push(ws);
+    expect(handle.wsEngine.metrics.connectedClients).toBe(1);
+
+    ws.send(JSON.stringify({ type: 'PING' }));
+    await waitForCondition(() => messages.some((m) => m.type === 'PONG'));
+    expect(messages[0].version).toBe(1);
+
+    await expect(
+      connectWsClient(handle.port, { origin: 'https://malicious.example' })
+    ).rejects.toThrow();
+    expect(handle.wsEngine.metrics.rejectedOrigins).toBeGreaterThanOrEqual(1);
+
+    await expect(
+      connectWsClient(handle.port, { query: `token=${adminToken}` })
+    ).rejects.toThrow();
+  });
+
 });
