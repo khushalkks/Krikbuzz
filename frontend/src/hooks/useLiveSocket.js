@@ -376,5 +376,26 @@ export function useLiveSocket({
     openSocketRef.current = openSocket;
   }, [openSocket]);
 
+  // Synchronize match room subscriptions cleanly without opening duplicate connections
+  useEffect(() => {
+    targetMatchIdsRef.current = targetMatchIds;
+    const ws = socketRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
+
+    const desired = new Set(targetMatchIds);
+    for (const currentId of Array.from(activeSubscriptionsRef.current)) {
+      if (!desired.has(currentId)) {
+        unsubscribeMatch(currentId);
+      }
+    }
+    for (const nextId of targetMatchIds) {
+      if (!activeSubscriptionsRef.current.has(nextId)) {
+        subscribeMatch(nextId);
+      }
+    }
+  }, [subscribeMatch, targetMatchIds, unsubscribeMatch]);
+
   return { status, setStatus };
 }
