@@ -43,6 +43,42 @@ export const INNINGS_STATUSES = Object.freeze([
   'DECLARED',
 ]);
 
+export const EXTRA_TYPES = Object.freeze([
+  'NONE',
+  'WIDE',
+  'NO_BALL',
+  'BYE',
+  'LEG_BYE',
+  'PENALTY',
+]);
+
+export const LEGAL_EXTRA_TYPES = Object.freeze(['NONE', 'BYE', 'LEG_BYE']);
+
+export const WICKET_TYPES = Object.freeze([
+  'BOWLED',
+  'CAUGHT',
+  'LBW',
+  'RUN_OUT',
+  'STUMPED',
+  'HIT_WICKET',
+  'RETIRED_HURT',
+  'RETIRED_OUT',
+]);
+
+export const BOWLER_CREDITED_WICKETS = Object.freeze([
+  'BOWLED',
+  'CAUGHT',
+  'LBW',
+  'STUMPED',
+  'HIT_WICKET',
+]);
+
+export const SCORING_AUDIT_ACTIONS = Object.freeze([
+  'BALL_RECORDED',
+  'BALL_UNDONE',
+  'BALL_CORRECTED',
+]);
+
 export const RATE_LIMIT_CONFIG = Object.freeze({
   WINDOW_MS: 15 * 60 * 1000, // 15 minutes
   MAX_REQUESTS: 100,
