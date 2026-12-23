@@ -53,6 +53,31 @@ const inningsSchema = new mongoose.Schema(
       legByes: { type: Number, default: 0, min: 0 },
       penalty: { type: Number, default: 0, min: 0 },
     },
+    currentStriker: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Player',
+      default: null,
+    },
+    currentNonStriker: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Player',
+      default: null,
+    },
+    currentBowler: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Player',
+      default: null,
+    },
+    partnershipRuns: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    partnershipBalls: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     inningsStatus: {
       type: String,
       enum: {
