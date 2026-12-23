@@ -60,16 +60,18 @@ export function createOutboxPublisher({
       let processedCount = 0;
       try {
         const pendingEvents = await OutboxEvent.find({ status: 'PENDING' })
-          .sort({ matchId: 1, sequenceNumber: 1 })
+          .sort({ matchId: 1, roomId: 1, sequenceNumber: 1 })
           .limit(batchSize);
 
-        // Preserve strict per-match ordering: if sequence N fails for match M,
-        // block sequence N+1 for match M until N publishes.
-        const blockedMatches = new Set();
+        // Preserve strict per-match / per-room ordering: if sequence N fails for a scope,
+        // block sequence N+1 for that scope until N publishes.
+        const blockedScopes = new Set();
 
         for (const evt of pendingEvents) {
-          const matchKey = String(evt.matchId);
-          if (blockedMatches.has(matchKey)) {
+          const scopeKey = evt.roomId
+            ? `room:${String(evt.roomId)}`
+            : `match:${String(evt.matchId)}`;
+          if (blockedScopes.has(scopeKey)) {
             continue;
           }
 
@@ -84,7 +86,8 @@ export function createOutboxPublisher({
           const envelope = buildServerEvent({
             type: evt.eventType,
             eventId: evt.eventId,
-            matchId: matchKey,
+            matchId: evt.matchId ? String(evt.matchId) : null,
+            roomId: evt.roomId ? String(evt.roomId) : null,
             sequenceNumber: evt.sequenceNumber,
             timestamp: evt.createdAt,
             payload: evt.payload,
@@ -110,7 +113,7 @@ export function createOutboxPublisher({
             processedCount += 1;
             if (metrics) metrics.eventsPublished += 1;
           } catch (err) {
-            blockedMatches.add(matchKey);
+            blockedScopes.add(scopeKey);
             const nextRetry = (Number(evt.retryCount) || 0) + 1;
             if (metrics) {
               metrics.publishRetries += 1;
@@ -129,7 +132,9 @@ export function createOutboxPublisher({
             );
             logWsEvent('error', 'outbox_publish_failed', {
               eventId: evt.eventId,
-              matchId: matchKey,
+              scope: scopeKey,
+              matchId: evt.matchId ? String(evt.matchId) : null,
+              roomId: evt.roomId ? String(evt.roomId) : null,
               sequenceNumber: evt.sequenceNumber,
               retryCount: nextRetry,
               error: err?.message,
