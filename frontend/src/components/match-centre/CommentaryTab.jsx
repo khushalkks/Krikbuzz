@@ -16,9 +16,9 @@ export function CommentaryTab({ commentary = [] }) {
 
   return (
     <Card className="divide-y divide-slate-200/80">
-      {commentary.map((item) => (
+      {commentary.map((item, idx) => (
         <div
-          key={item.over}
+          key={item.id || `${item.over}-${item.outcome}-${idx}`}
           className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start"
         >
           <div className="flex items-center gap-3 sm:w-28 sm:shrink-0">
