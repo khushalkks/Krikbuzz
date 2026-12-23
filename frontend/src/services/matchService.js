@@ -176,6 +176,20 @@ export async function fetchPredictionHighlight({ signal } = {}) {
   return structuredClone(MOCK_PREDICTION_HIGHLIGHT);
 }
 
+function formatBallChipOutcome(ball) {
+  if (ball.isWicket) return 'W';
+  if (ball.extraType === 'WIDE') {
+    return ball.extras > 1 ? `Wd+${ball.extras - 1}` : 'Wd';
+  }
+  if (ball.extraType === 'NO_BALL') {
+    return ball.batterRuns > 0 ? `Nb+${ball.batterRuns}` : 'Nb';
+  }
+  if (ball.extraType === 'BYE') return `B${ball.extras}`;
+  if (ball.extraType === 'LEG_BYE') return `Lb${ball.extras}`;
+  if (ball.extraType === 'PENALTY') return `P${ball.extras}`;
+  return String(ball.batterRuns ?? 0);
+}
+
 export async function fetchMatchCentreData(matchId, { signal } = {}) {
   if (isBackendConfigured()) {
     try {
