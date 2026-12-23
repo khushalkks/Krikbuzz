@@ -3,11 +3,14 @@ import { fileURLToPath } from 'node:url';
 import app from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { env } from './config/env.js';
+import { attachWebSocketServer } from './websocket/wsServer.js';
 
 export async function startServer({
   port = env.port,
   mongodbUri = env.mongodbUri,
   expressApp = app,
+  enableWebSocket = true,
+  wsOptions = {},
 } = {}) {
   const dbResult = await connectDatabase(mongodbUri);
 
@@ -20,6 +23,9 @@ export async function startServer({
   }
 
   const server = http.createServer(expressApp);
+  const wsEngine = enableWebSocket
+    ? attachWebSocketServer(server, wsOptions)
+    : null;
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -35,7 +41,7 @@ export async function startServer({
     `[server] Krikbuzz Live backend listening on port ${activePort} (${env.nodeEnv})`
   );
 
-  return { server, dbResult, port: activePort };
+  return { server, wsEngine, dbResult, port: activePort };
 }
 
 export async function shutdownServer(server, signal = 'SIGTERM') {
