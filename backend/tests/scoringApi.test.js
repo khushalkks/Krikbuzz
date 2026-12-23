@@ -14,6 +14,7 @@ const stores = {
   innings: new Map(),
   balls: new Map(),
   audits: new Map(),
+  outbox: new Map(),
 };
 
 let failNextAuditInsert = false;
@@ -331,6 +332,36 @@ vi.mock('../src/models/ScoringAudit.js', () => ({
   },
 }));
 
+vi.mock('../src/models/OutboxEvent.js', () => ({
+  OutboxEvent: {
+    create: vi.fn(async (docs) => {
+      const arr = Array.isArray(docs) ? docs : [docs];
+      const created = [];
+      for (const payload of arr) {
+        const doc = makeDoc(stores.outbox, payload);
+        await doc.save();
+        created.push(doc);
+      }
+      return Array.isArray(docs) ? created : created[0];
+    }),
+    find(query = {}) {
+      const matched = Array.from(stores.outbox.values()).filter((e) =>
+        matchCriteria(e, query)
+      );
+      return buildQuery(matched, false);
+    },
+    findOne(query = {}) {
+      const matched = Array.from(stores.outbox.values()).filter((e) =>
+        matchCriteria(e, query)
+      );
+      return buildQuery(matched, true);
+    },
+    async updateOne() {
+      return { modifiedCount: 1 };
+    },
+  },
+}));
+
 const { default: app } = await import('../src/app.js');
 
 function signTokenFor(userDoc) {
@@ -366,6 +397,7 @@ describe('Phase 4 Ball-by-Ball Scoring API & Atomicity', () => {
         const snapInnings = cloneStoreValues(stores.innings);
         const snapBalls = cloneStoreValues(stores.balls);
         const snapAudits = cloneStoreValues(stores.audits);
+        const snapOutbox = cloneStoreValues(stores.outbox);
         try {
           return await fn();
         } catch (err) {
@@ -373,6 +405,7 @@ describe('Phase 4 Ball-by-Ball Scoring API & Atomicity', () => {
           stores.innings = snapInnings;
           stores.balls = snapBalls;
           stores.audits = snapAudits;
+          stores.outbox = snapOutbox;
           throw err;
         }
       },
