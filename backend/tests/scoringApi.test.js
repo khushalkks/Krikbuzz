@@ -600,4 +600,27 @@ describe('Phase 4 Ball-by-Ball Scoring API & Atomicity', () => {
     expect(stores.innings.get(innings1Id).totalRuns).toBe(4);
   });
 
+  it('handles concurrent scoring requests cleanly with strictly unique sequence numbers', async () => {
+    const requests = [1, 2, 4, 6, 0].map((runs) =>
+      request(app)
+        .post(`/api/admin/matches/${matchId}/innings/${innings1Id}/balls`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          striker: kohliId,
+          nonStriker: rohitId,
+          bowler: cumminsId,
+          batterRuns: runs,
+        })
+    );
+
+    const responses = await Promise.all(requests);
+    expect(responses.every((r) => r.status === 201)).toBe(true);
+
+    const sequences = responses.map((r) => r.body.ball.sequenceNumber);
+    expect(new Set(sequences).size).toBe(5);
+    expect(sequences.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5]);
+    expect(stores.innings.get(innings1Id).totalRuns).toBe(13);
+    expect(stores.innings.get(innings1Id).legalBalls).toBe(5);
+  });
+
 });
