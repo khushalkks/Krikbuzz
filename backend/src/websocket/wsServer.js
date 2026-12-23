@@ -192,5 +192,47 @@ export function attachWebSocketServer(
     metrics.connectedClients = wss.clients.size;
   }
 
+  async function sendSnapshotAndDrainBuffer(ws, matchId, watermark, reason = 'INITIAL_SUBSCRIPTION') {
+    const state = clientStates.get(ws);
+    if (!state) return;
+
+    metrics.snapshotFallbacks += 1;
+    const snapshotPayload = await buildMatchSnapshotPayload(matchId);
+    sendJson(
+      ws,
+      buildServerEvent({
+        type: WS_SERVER_EVENT_TYPES.MATCH_SNAPSHOT,
+        matchId,
+        sequenceNumber: watermark,
+        payload: {
+          ...snapshotPayload,
+          snapshotReason: reason,
+        },
+      })
+    );
+
+    const buffered = (state.bufferingMatches.get(matchId) || [])
+      .filter((e) => Number(e.sequenceNumber || 0) > watermark)
+      .sort((a, b) => Number(a.sequenceNumber || 0) - Number(b.sequenceNumber || 0));
+
+    state.bufferingMatches.delete(matchId);
+    for (const ev of buffered) {
+      sendJson(ws, ev);
+    }
+
+    sendJson(
+      ws,
+      buildServerEvent({
+        type: WS_SERVER_EVENT_TYPES.SUBSCRIBED,
+        matchId,
+        sequenceNumber: buffered.at(-1)?.sequenceNumber ?? watermark,
+        payload: {
+          mode: 'SNAPSHOT',
+          watermarkSequence: watermark,
+        },
+      })
+    );
+  }
+
   return { wss, metrics, rooms };
 }
