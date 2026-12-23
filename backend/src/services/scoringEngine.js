@@ -168,6 +168,119 @@ export function validateAndComputeDelivery(input, legalBallsBefore = 0) {
     }
   }
 
+  const isWicket = Boolean(input.isWicket);
+  let wicketType = input.wicketType || null;
+  let dismissedPlayer = input.dismissedPlayer || null;
+  let fielder = input.fielder || null;
 
-  return { extraType, batterRuns, extras };
+  if (!isWicket) {
+    if (wicketType || dismissedPlayer) {
+      throw new ApiError(
+        'wicketType and dismissedPlayer require isWicket to be true',
+        400
+      );
+    }
+    wicketType = null;
+    dismissedPlayer = null;
+    fielder = null;
+  } else {
+    if (!wicketType || !WICKET_TYPES.includes(wicketType)) {
+      throw new ApiError('Valid wicketType is required when isWicket is true', 400);
+    }
+
+    const allowedWickets = ALLOWED_WICKETS_BY_EXTRA[extraType];
+    if (!allowedWickets.has(wicketType)) {
+      throw new ApiError(
+        `${wicketType} cannot occur on a ${extraType} delivery`,
+        400
+      );
+    }
+
+    if (!dismissedPlayer) {
+      dismissedPlayer = String(input.striker);
+    } else {
+      const dismissedId = String(dismissedPlayer);
+      if (
+        dismissedId !== String(input.striker) &&
+        dismissedId !== String(input.nonStriker)
+      ) {
+        throw new ApiError(
+          'dismissedPlayer must be either the striker or nonStriker',
+          400
+        );
+      }
+      if (
+        ['BOWLED', 'CAUGHT', 'LBW', 'STUMPED', 'HIT_WICKET'].includes(
+          wicketType
+        ) &&
+        dismissedId !== String(input.striker)
+      ) {
+        throw new ApiError(
+          `${wicketType} dismissal must dismiss the striker`,
+          400
+        );
+      }
+    }
+  }
+
+  const isLegalDelivery = LEGAL_EXTRA_TYPES.includes(extraType);
+  const totalRuns = batterRuns + extras;
+  const overNumber = Math.floor(legalBallsBefore / 6);
+  const deliveryNumber = (legalBallsBefore % 6) + 1;
+  const legalBallsAfter = legalBallsBefore + (isLegalDelivery ? 1 : 0);
+  const overCompleted = isLegalDelivery && legalBallsAfter % 6 === 0;
+
+  let runningRuns = 0;
+  if (extraType === 'NONE') {
+    runningRuns = batterRuns;
+  } else if (extraType === 'BYE' || extraType === 'LEG_BYE') {
+    runningRuns = extras;
+  } else if (extraType === 'NO_BALL') {
+    runningRuns = batterRuns + Math.max(0, extras - 1);
+  } else if (extraType === 'WIDE') {
+    runningRuns = Math.max(0, extras - 1);
+  }
+
+  let nextStriker = String(input.striker);
+  let nextNonStriker = String(input.nonStriker);
+
+  if (runningRuns % 2 === 1) {
+    [nextStriker, nextNonStriker] = [nextNonStriker, nextStriker];
+  }
+
+  if (isWicket && dismissedPlayer) {
+    const dismissedId = String(dismissedPlayer);
+    if (nextStriker === dismissedId) {
+      nextStriker = null;
+    } else if (nextNonStriker === dismissedId) {
+      nextNonStriker = null;
+    }
+  }
+
+  if (overCompleted) {
+    [nextStriker, nextNonStriker] = [nextNonStriker, nextStriker];
+  }
+
+  return {
+    extraType,
+    batterRuns,
+    extras,
+    totalRuns,
+    isLegalDelivery,
+    overNumber,
+    deliveryNumber,
+    overCompleted,
+    legalBallsAfter,
+    overDisplayAfter: formatOversFromLegalBalls(legalBallsAfter),
+    oversDecimalAfter: toNumericOvers(legalBallsAfter),
+    isWicket,
+    wicketType,
+    dismissedPlayer: dismissedPlayer ? String(dismissedPlayer) : null,
+    fielder: fielder ? String(fielder) : null,
+    creditsBowler: isWicket ? doesWicketCreditBowler(wicketType) : false,
+    countsAsTeamWicket: isWicket ? doesWicketCountForTeam(wicketType) : false,
+    nextStriker,
+    nextNonStriker,
+  };
 }
+
