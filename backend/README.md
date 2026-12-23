@@ -6,7 +6,7 @@ Node.js + Express + Mongoose + WebSocket backend for **Krikbuzz Live**.
 
 ## Architecture
 
-The backend follows a layered ES-module architecture with thin controllers, Zod validation, and isolated services:
+The backend follows a layered ES-module architecture with thin controllers, Zod validation, transactions where multi-document updates occur, and isolated business services:
 
 ```text
 backend/
@@ -14,49 +14,78 @@ backend/
 ├── package.json
 ├── README.md
 ├── src/
-│   ├── app.js                     # Express middleware, CORS, Helmet, Morgan, rate limit, routes, error handlers
-│   ├── server.js                  # HTTP server startup, DB connection, graceful shutdown (SIGINT/SIGTERM)
+│   ├── app.js                         # Express middleware, CORS, Helmet, Morgan, rate limit, routes, error handlers
+│   ├── server.js                      # HTTP server startup, DB connection, graceful shutdown (SIGINT/SIGTERM)
 │   ├── config/
-│   │   ├── env.js                 # Zod-validated environment configuration
-│   │   └── database.js            # Mongoose MongoDB Atlas connection & status helpers
+│   │   ├── env.js                     # Zod-validated environment configuration
+│   │   └── database.js                # Mongoose MongoDB Atlas connection & status helpers
 │   ├── constants/
-│   │   ├── appConstants.js        # Mongoose readyState map, USER_ROLES, rate-limit configs
-│   │   └── httpStatus.js          # HTTP status code constants
+│   │   ├── appConstants.js            # Roles, formats, statuses, transitions, rate-limit configs
+│   │   └── httpStatus.js              # HTTP status code constants
 │   ├── controllers/
-│   │   ├── authController.js      # Register, login, getMe, logout, adminStatusCheck
-│   │   └── healthController.js
+│   │   ├── authController.js          # Register, login, getMe, logout, adminStatusCheck
+│   │   ├── healthController.js        # /api/health
+│   │   ├── inningsController.js       # Public innings & Admin innings management
+│   │   ├── matchController.js         # Public match queries & Admin match CRUD
+│   │   ├── playerController.js        # Public player detail & Admin player CRUD
+│   │   ├── teamController.js          # Public teams/squads & Admin team CRUD
+│   │   └── userController.js          # Authenticated GET/PATCH /api/users/me
 │   ├── middleware/
-│   │   ├── authMiddleware.js      # authenticateUser (JWT) & authorizeRoles (RBAC)
-│   │   ├── errorHandler.js        # 404 notFoundHandler & centralized errorHandler
-│   │   ├── rateLimiter.js         # apiRateLimiter & authRateLimiter
-│   │   └── validateRequest.js     # Zod body validation middleware
+│   │   ├── authMiddleware.js          # authenticateUser (JWT) & authorizeRoles (RBAC)
+│   │   ├── errorHandler.js            # 404 & centralized error handler (Zod, Mongoose, ApiError)
+│   │   ├── rateLimiter.js             # apiRateLimiter & authRateLimiter
+│   │   └── validateRequest.js         # Zod body & query validation middleware
 │   ├── models/
-│   │   └── User.js                # Mongoose User schema with bcrypt hashing & toSafeUser()
+│   │   ├── User.js                    # User schema with bcrypt hashing & toSafeUser()
+│   │   ├── Team.js                    # Team schema (unique name, unique shortName)
+│   │   ├── Player.js                  # Player schema (Team ref, unique fullName per team)
+│   │   ├── Match.js                   # Match schema (status/format/startTime indexes, teamA != teamB)
+│   │   └── Innings.js                 # Innings schema (unique match+inningsNumber, legalBalls, overs/RR)
 │   ├── routes/
-│   │   ├── authRoutes.js          # /api/auth/*
-│   │   ├── healthRoutes.js        # GET /api/health
-│   │   └── index.js
+│   │   ├── index.js                   # Mounts /health, /auth, /users, /teams, /players, /matches, /admin
+│   │   ├── adminRoutes.js             # All /api/admin/* endpoints (authenticateUser + ADMIN role)
+│   │   ├── authRoutes.js              # /api/auth/*
+│   │   ├── healthRoutes.js            # /api/health
+│   │   ├── matchRoutes.js             # /api/matches/*
+│   │   ├── playerRoutes.js            # /api/players/*
+│   │   ├── teamRoutes.js              # /api/teams/*
+│   │   └── userRoutes.js              # /api/users/*
 │   ├── scripts/
-│   │   └── seedAdmin.js           # Controlled server-side script for initial ADMIN provisioning
-│   ├── services/
-│   │   ├── authService.js         # Registration, login, profile lookup, stateless logout
-│   │   └── healthService.js
-│   ├── utils/
-│   │   ├── ApiError.js
-│   │   ├── asyncHandler.js
-│   │   └── jwt.js                 # signAuthToken & verifyAuthToken (JWT_SECRET + JWT_EXPIRES_IN)
-│   ├── validators/
-│   │   └── authValidators.js      # registerSchema & loginSchema (Zod)
-│   └── websocket/                 # Native ws server & room broadcast handlers (Phase 3+)
+│   │   ├── seedAdmin.js               # Controlled initial ADMIN provisioning
+│   │   └── seedMatches.js             # Idempotent development demo teams, players, matches & innings
+│   ├── services/                      # Business logic & Mongoose transactions
+│   ├── utils/                         # ApiError, asyncHandler, jwt, objectId, transaction
+│   ├── validators/                    # Zod schemas (authValidators, matchValidators, userValidators)
+│   └── websocket/                     # Reserved for Phase 4 native ws server
 └── tests/
-    ├── auth.test.js               # 12+ auth & RBAC verification tests
-    ├── databaseAndServer.test.js
-    └── healthAndApp.test.js
+    ├── auth.test.js                   # 12 auth & RBAC tests
+    ├── databaseAndServer.test.js      # DB error handling & server lifecycle tests
+    ├── healthAndApp.test.js           # /api/health, 404 & global error tests
+    └── matchesAndAdmin.test.js        # 7 integration suites (17 test cases) for Phase 3 & /users/me
 ```
 
 ---
 
-## Installation & Environment Setup
+## Database Schemas
+
+### `User`
+`name`, `username` (unique sparse), `email` (unique lowercase indexed), `password` (`select: false`, bcrypt hashed), `role` (`USER` | `ADMIN`, default `USER`), `avatar`, `favoriteTeam`, `points` (default `0`), `predictionStreak` (default `0`), timestamps.
+
+### `Team`
+`name` (unique), `shortName` (unique uppercase, 2–6 chars), `country`, `logo`, `primaryColor`, `homeGround`, timestamps.
+
+### `Player`
+`fullName`, `shortName`, `team` (ObjectId -> `Team`, indexed), `role` (`BATTER` | `BOWLER` | `ALL_ROUNDER` | `WICKET_KEEPER`), `battingStyle`, `bowlingStyle`, `nationality`, `image`, timestamps. Compound unique index `{ team: 1, fullName: 1 }` prevents duplicate players within the same team.
+
+### `Match`
+`title`, `shortTitle`, `format` (`T20` | `ODI` | `TEST`, indexed), `teamA` (ObjectId -> `Team`), `teamB` (ObjectId -> `Team`), `venue`, `city`, `country`, `startTime` (Date, indexed), `status` (`UPCOMING` | `LIVE` | `COMPLETED` | `ABANDONED`, indexed), `tossWinner`, `tossDecision` (`BAT` | `BOWL`), `winner`, `resultDescription`, `currentInnings`, `isDemo` (Boolean), timestamps. Pre-validate enforces `teamA !== teamB` and validates `tossWinner`/`winner` belong to the match.
+
+### `Innings`
+`match` (ObjectId -> `Match`, indexed), `inningsNumber` (1–4), `battingTeam` (ObjectId -> `Team`), `bowlingTeam` (ObjectId -> `Team`), `totalRuns`, `wickets` (0–10), `legalBalls`, `extras`, `inningsStatus` (`NOT_STARTED` | `IN_PROGRESS` | `COMPLETED` | `DECLARED`), timestamps. Unique compound index `{ match: 1, inningsNumber: 1 }`.
+
+---
+
+## Environment Setup & Seed Commands
 
 ```bash
 cd backend
@@ -71,96 +100,133 @@ Environment variables (`backend/.env.example`):
 | `PORT` | `5000` | HTTP server port |
 | `NODE_ENV` | `development` | `development`, `test`, or `production` |
 | `MONGODB_URI` | `""` | MongoDB Atlas connection string (`mongodb+srv://...`) |
-| `JWT_SECRET` | `""` | Required secret key for signing/verifying JWT tokens |
-| `JWT_EXPIRES_IN` | `7d` | Token expiry duration passed to `jsonwebtoken` |
-| `CLIENT_URL` | `http://localhost:5173` | Allowed CORS origin for the frontend |
-| `GEMINI_API_KEY` | `""` | Gemini API key for Ask Krikbuzz AI (Phase 3+) |
+| `JWT_SECRET` | `""` | Secret key for signing/verifying JWT tokens |
+| `JWT_EXPIRES_IN` | `7d` | JWT expiry duration |
+| `CLIENT_URL` | `http://localhost:5173` | Allowed CORS origin |
+| `GEMINI_API_KEY` | `""` | Gemini API key (Phase 4+) |
+
+### Controlled Seed Commands
+
+```bash
+# Provision initial ADMIN account (requires ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD in env)
+npm run seed:admin
+
+# Idempotently seed development demo teams, players, matches & innings (refuses NODE_ENV=production)
+npm run seed:matches
+```
 
 ---
 
-## JWT Configuration, Token Storage & Authorization Rules
+## API Reference
 
-- **JWT Configuration**: Tokens are signed using `JWT_SECRET` with expiry `JWT_EXPIRES_IN` (default `7d`). Missing, malformed, or expired tokens are rejected with `401 Unauthorized`. Password hashes are excluded from queries (`select: false`) and stripped via `toSafeUser()` so hashes are never returned in responses.
-- **Frontend Token-Storage Strategy**: The React frontend stores **only** the signed JWT access token in `window.sessionStorage` (`krikbuzz_auth_token`) via [apiClient.js](file:///c:/Users/ps034/OneDrive/Desktop/Criket/frontend/src/services/apiClient.js) and re-hydrates the user object on load using `GET /api/auth/me`. Passwords and secrets are never stored in `localStorage` or `sessionStorage`, and tokens are never logged. On logout or `401`, the client discards the stored token.
-- **Authorization Rules**:
-  - Public registration (`POST /api/auth/register`) always enforces `role: "USER"` and ignores any client-supplied `role`, `points`, or `predictionStreak`.
-  - Protected routes use `authenticateUser` (`Authorization: Bearer <token>`) and optional `authorizeRoles('ADMIN')` for admin-only endpoints.
-  - There is **no public admin registration**. Provision the first admin account safely via CLI:
+### Health & Authentication
+- `GET /api/health` — Application & database health status.
+- `POST /api/auth/register` — Register `USER` account (`201`).
+- `POST /api/auth/login` — Authenticate & issue JWT (`200`).
+- `GET /api/auth/me` — Get current authenticated user (`Bearer JWT`).
+- `POST /api/auth/logout` — Stateless logout contract.
+- `GET /api/auth/admin-check` — Verify `ADMIN` access.
 
-    ```bash
-    ADMIN_NAME="Studio Admin" ADMIN_EMAIL="admin@example.com" ADMIN_PASSWORD="StrongPassword123" npm run seed:admin
-    ```
+### Authenticated User Profile (`/api/users`)
+- `GET /api/users/me` — Fetch authenticated user profile (`Bearer JWT`).
+- `PATCH /api/users/me` — Update only permitted fields (`name`, `username`, `avatar`, `favoriteTeam`). Rejects attempts to modify `role`, `points`, or `predictionStreak`.
 
----
+### Public Cricket Endpoints
+- `GET /api/teams` — List all teams.
+- `GET /api/teams/:teamId` — Get team details.
+- `GET /api/teams/:teamId/players` — Get team roster.
+- `GET /api/players/:playerId` — Get player profile with populated team.
+- `GET /api/matches` — List matches with query filters (`status`, `format`, `team`, `date` YYYY-MM-DD, `page`, `limit`, `sort`) and pagination metadata.
+- `GET /api/matches/live` — List `LIVE` matches with persisted innings summaries.
+- `GET /api/matches/upcoming` — List `UPCOMING` matches with team details.
+- `GET /api/matches/:matchId` — Get match detail & innings summaries.
+- `GET /api/matches/:matchId/innings` — List persisted innings for a match.
+- `GET /api/matches/:matchId/scorecard` — Return match & persisted innings summaries only (no fabricated ball-by-ball commentary).
 
-## Available API Endpoints
+#### Example `GET /api/matches?status=LIVE&format=T20&page=1&limit=10`
+```json
+{
+  "success": true,
+  "matches": [
+    {
+      "_id": "665...",
+      "title": "[Demo] India vs Australia — 3rd T20I",
+      "shortTitle": "IND vs AUS 3rd T20I (Demo)",
+      "format": "T20",
+      "status": "LIVE",
+      "isDemo": true,
+      "venue": "Melbourne Cricket Ground",
+      "inningsSummary": [
+        {
+          "inningsNumber": 1,
+          "totalRuns": 198,
+          "wickets": 6,
+          "legalBalls": 120,
+          "overs": "20.0",
+          "runRate": "9.90",
+          "inningsStatus": "COMPLETED"
+        }
+      ]
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 10,
+    "total": 1,
+    "totalPages": 1,
+    "hasNextPage": false,
+    "hasPrevPage": false
+  }
+}
+```
 
-### Health
-- `GET /api/health` — Returns application status, ISO timestamp, database status, and environment.
+### Admin Endpoints (`authenticateUser` + `authorizeRoles('ADMIN')`)
+All `/api/admin/*` routes strictly reject unauthenticated (`401`) and non-`ADMIN` (`403`) requests:
+- `POST /api/admin/teams` / `PATCH /api/admin/teams/:teamId` / `DELETE /api/admin/teams/:teamId` *(blocks deletion with `409` if referenced by matches, innings, or players)*
+- `POST /api/admin/players` / `PATCH /api/admin/players/:playerId` / `DELETE /api/admin/players/:playerId` *(blocks deletion with `409` if team has active `LIVE`/`UPCOMING` matches)*
+- `POST /api/admin/matches` / `PATCH /api/admin/matches/:matchId` / `DELETE /api/admin/matches/:matchId` *(deletes match + child innings in a transaction)*
+- `POST /api/admin/matches/:matchId/innings` / `PATCH /api/admin/innings/:inningsId` *(validates team membership, enforces unique `(match, inningsNumber)`, updates `Match.currentInnings` in a transaction)*
 
-### Authentication & Authorization (`/api/auth`)
-
-#### `POST /api/auth/register` (Rate-limited)
-Creates a new `USER` account and returns a JWT + safe user object.
-
+#### Example `POST /api/admin/matches/:matchId/innings`
 Request:
 ```json
 {
-  "name": "Aarav Mehta",
-  "email": "aarav@example.com",
-  "password": "Password123"
+  "inningsNumber": 1,
+  "battingTeam": "665000000000000000000001",
+  "bowlingTeam": "665000000000000000000002",
+  "totalRuns": 176,
+  "wickets": 4,
+  "legalBalls": 104,
+  "extras": 7,
+  "inningsStatus": "IN_PROGRESS"
 }
 ```
 Response (`201 Created`):
 ```json
 {
   "success": true,
-  "status": "authenticated",
-  "message": "Account created successfully",
-  "token": "<jwt-token>",
-  "user": {
-    "id": "665...",
-    "name": "Aarav Mehta",
-    "username": "aarav_4812",
-    "handle": "@aarav_4812",
-    "email": "aarav@example.com",
-    "role": "USER",
-    "avatar": "",
-    "favoriteTeam": "India (IND)",
-    "points": 0,
-    "predictionStreak": 0
+  "message": "Innings created successfully",
+  "innings": {
+    "_id": "665...",
+    "inningsNumber": 1,
+    "totalRuns": 176,
+    "wickets": 4,
+    "legalBalls": 104,
+    "overs": "17.2",
+    "runRate": "10.15",
+    "inningsStatus": "IN_PROGRESS"
   }
 }
 ```
-
-#### `POST /api/auth/login` (Rate-limited)
-Verifies credentials with bcrypt and returns a signed JWT + safe user object (or generic `401 Invalid email or password`).
-
-Request:
-```json
-{
-  "email": "aarav@example.com",
-  "password": "Password123"
-}
-```
-Response (`200 OK`): Same `{ success, status, message, token, user }` contract.
-
-#### `GET /api/auth/me` (Protected: `Bearer <token>`)
-Returns the currently authenticated user's safe profile (`{ success: true, user }`).
-
-#### `POST /api/auth/logout`
-Stateless logout contract (`200 OK`): informs the client to discard its stored JWT token (does not falsely claim server-side JWT revocation).
-
-#### `GET /api/auth/admin-check` (Protected: `USER` denied with `403`, `ADMIN` allowed with `200`)
-Verifies role-based access control for admin-only endpoints.
 
 ---
 
 ## Development Commands
 
 ```bash
-npm run dev        # Start development server with nodemon
-npm start          # Start production server
-npm test           # Run Vitest + Supertest suite
-npm run seed:admin # Provision initial ADMIN account via environment variables
+npm run dev          # Start development server with nodemon
+npm start            # Start production server
+npm test             # Run Vitest + Supertest suite
+npm run seed:admin   # Provision initial ADMIN account
+npm run seed:matches # Seed idempotent demo teams, players, matches & innings
 ```
