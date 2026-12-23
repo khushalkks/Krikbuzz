@@ -20,6 +20,10 @@ import {
   updateAdminTeam,
 } from '../controllers/teamController.js';
 import {
+  postInningsBall,
+  postUndoLastBall,
+} from '../controllers/scoringController.js';
+import {
   authenticateUser,
   authorizeRoles,
 } from '../middleware/authMiddleware.js';
@@ -34,11 +38,32 @@ import {
   updatePlayerSchema,
   updateTeamSchema,
 } from '../validators/matchValidators.js';
+import {
+  submitBallSchema,
+  undoBallSchema,
+} from '../validators/scoringValidators.js';
 
 const router = Router();
 
-// All administrative routes strictly enforce JWT authentication + ADMIN role
-router.use(authenticateUser, authorizeRoles(USER_ROLES.ADMIN));
+// All /api/admin routes strictly enforce JWT authentication
+router.use(authenticateUser);
+
+// Live ball-by-ball scoring routes allow ADMIN or explicitly authorized SCORER
+router.post(
+  '/matches/:matchId/innings/:inningsId/balls',
+  authorizeRoles(USER_ROLES.ADMIN, USER_ROLES.SCORER),
+  validateRequest(submitBallSchema),
+  postInningsBall
+);
+router.post(
+  '/matches/:matchId/innings/:inningsId/undo-last-ball',
+  authorizeRoles(USER_ROLES.ADMIN, USER_ROLES.SCORER),
+  validateRequest(undoBallSchema),
+  postUndoLastBall
+);
+
+// All remaining administrative routes strictly enforce ADMIN role
+router.use(authorizeRoles(USER_ROLES.ADMIN));
 
 // Teams
 router.post('/teams', validateRequest(createTeamSchema), createAdminTeam);
