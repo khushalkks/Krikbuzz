@@ -122,5 +122,49 @@ export function attachWebSocketServer(
     return true;
   }
 
+  function sendError(ws, code, message, matchId = null) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(
+      JSON.stringify(
+        buildServerEvent({
+          type: WS_SERVER_EVENT_TYPES.ERROR,
+          matchId,
+          payload: { code, message },
+        })
+      )
+    );
+  }
+
+  function broadcastToMatchRoom(envelope) {
+    const matchId = envelope?.matchId ? String(envelope.matchId) : null;
+    if (!matchId) return;
+    const room = rooms.get(matchId);
+    if (!room || room.size === 0) return;
+
+    for (const ws of room) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      const state = clientStates.get(ws);
+      if (!state) continue;
+
+      if (state.bufferingMatches.has(matchId)) {
+        state.bufferingMatches.get(matchId).push(envelope);
+        continue;
+      }
+
+      sendJson(ws, envelope);
+    }
+  }
+
+  function addSocketToRoom(ws, matchId) {
+    if (!rooms.has(matchId)) {
+      rooms.set(matchId, new Set());
+    }
+    rooms.get(matchId).add(ws);
+    const state = clientStates.get(ws);
+    if (state) {
+      state.subscribedMatches.add(matchId);
+    }
+  }
+
   return { wss, metrics, rooms };
 }
