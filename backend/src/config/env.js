@@ -13,6 +13,7 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default('7d'),
   CLIENT_URL: z.string().default('http://localhost:5173'),
   GEMINI_API_KEY: z.string().optional().default(''),
+  WS_PATH: z.string().default('/ws'),
 });
 
 export function loadEnv(rawEnv = process.env) {
@@ -33,6 +34,9 @@ export function loadEnv(rawEnv = process.env) {
     jwtExpiresIn: parsed.data.JWT_EXPIRES_IN,
     clientUrl: parsed.data.CLIENT_URL,
     geminiApiKey: parsed.data.GEMINI_API_KEY.trim(),
+    wsPath: parsed.data.WS_PATH.startsWith('/')
+      ? parsed.data.WS_PATH
+      : `/${parsed.data.WS_PATH}`,
   });
 }
 
