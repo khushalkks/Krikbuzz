@@ -15,6 +15,8 @@ import { assertValidObjectId } from '../utils/objectId.js';
 import { enqueueOutboxEvent } from '../utils/outboxHelper.js';
 import { runInTransaction } from '../utils/transaction.js';
 import { notifyOutboxCommitted } from '../websocket/outboxPublisher.js';
+import { isPredictionStoreAvailable } from './predictionService.js';
+import { cancelIncompleteRounds } from './predictionSettlementService.js';
 
 const TEAM_POPULATE_FIELDS = 'name shortName country logo primaryColor homeGround';
 
@@ -229,6 +231,7 @@ export async function createMatch(payload) {
     tossWinner: payload.tossWinner || null,
     tossDecision: payload.tossDecision || null,
     winner: payload.winner || null,
+    tournament: payload.tournament || null,
     resultDescription: payload.resultDescription || '',
     currentInnings: payload.currentInnings ?? 0,
     isDemo: Boolean(payload.isDemo),
@@ -282,6 +285,7 @@ export async function updateMatch(matchId, payload) {
     'tossWinner',
     'tossDecision',
     'winner',
+    'tournament',
     'resultDescription',
     'currentInnings',
   ]) {
@@ -315,6 +319,17 @@ export async function updateMatch(matchId, payload) {
       },
       session,
     });
+
+    if (
+      isPredictionStoreAvailable() &&
+      ['COMPLETED', 'ABANDONED'].includes(match.status)
+    ) {
+      await cancelIncompleteRounds({
+        matchId: match._id,
+        reason: `Match status transitioned to ${match.status}`,
+        session,
+      });
+    }
   });
 
   notifyOutboxCommitted();
