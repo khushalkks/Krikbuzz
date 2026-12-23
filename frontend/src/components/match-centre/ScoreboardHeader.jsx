@@ -1,11 +1,12 @@
 import { motion } from 'framer-motion';
-import { MapPin, Target, Wifi } from 'lucide-react';
+import { MapPin, Target } from 'lucide-react';
 import { ROUTES } from '../../constants/routes';
 import { DESIGN_TOKENS } from '../../styles/designTokens';
 import { Badge } from '../common/Badge';
 import { BallChip } from '../common/BallChip';
 import { Button } from '../common/Button';
 import { Card } from '../common/Card';
+import { LiveStatusBadge } from '../common/LiveStatusBadge';
 import { TeamFlag } from '../common/TeamFlag';
 
 export function ScoreboardHeader({ match, socketStatus = 'standby' }) {
@@ -27,10 +28,7 @@ export function ScoreboardHeader({ match, socketStatus = 'standby' }) {
           </Badge>
           <Badge variant="ocean">{match.format}</Badge>
           {match.isDemo && <Badge variant="warning">Demo Fixture</Badge>}
-          <Badge variant={socketStatus === 'connected' ? 'primary' : 'neutral'}>
-            <Wifi className="h-3 w-3" aria-hidden="true" />
-            {socketStatus === 'connected' ? 'Stream Connected' : 'Telemetry Sync'}
-          </Badge>
+          <LiveStatusBadge status={socketStatus} />
           <span className="text-xs font-semibold text-[#475569] sm:text-sm">
             {match.series}
           </span>
