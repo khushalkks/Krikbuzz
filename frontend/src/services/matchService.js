@@ -767,3 +767,82 @@ function applyScorecardPayloadToCentre(prevData, { summary, scorecard, ball, und
  * Applies an authoritative backend WebSocket event onto Match Centre state
  * without duplicating cricket scoring calculations in the frontend.
  */
+export function applyLiveEventToMatchCentre(prevData, event) {
+  if (!event || typeof event !== 'object') return prevData;
+
+  if (event.type === 'MATCH_SNAPSHOT' && event.payload?.match) {
+    const {
+      match: matchDoc,
+      innings = [],
+      activeInningsId,
+      activeScorecard = null,
+      recentBalls = [],
+    } = event.payload;
+    const activeInnings =
+      innings.find((inn) => String(inn._id) === String(activeInningsId)) ||
+      innings.find((inn) => inn.inningsStatus === 'IN_PROGRESS') ||
+      innings[innings.length - 1] ||
+      null;
+    const scorecardsById =
+      activeInnings && activeScorecard
+        ? { [String(activeInnings._id)]: activeScorecard }
+        : {};
+    return buildCreaseAndScorecardFields({
+      matchDoc,
+      inningsList: innings,
+      activeInnings,
+      activeScorecard,
+      activeBalls: recentBalls,
+      scorecardsById,
+    });
+  }
+
+  if (!prevData) return prevData;
+
+  if (event.type === 'BALL_RECORDED') {
+    return applyScorecardPayloadToCentre(prevData, {
+      summary: event.payload?.summary,
+      scorecard: event.payload?.scorecard,
+      ball: event.payload?.ball,
+    });
+  }
+
+  if (event.type === 'BALL_UNDONE' || event.type === 'BALL_CORRECTED') {
+    return applyScorecardPayloadToCentre(prevData, {
+      summary: event.payload?.summary,
+      scorecard: event.payload?.scorecard,
+      undoneBallId: event.payload?.undoneBallId,
+    });
+  }
+
+  if (
+    event.type === 'SCORE_UPDATED' ||
+    event.type === 'INNINGS_STARTED' ||
+    event.type === 'INNINGS_COMPLETED'
+  ) {
+    const inn = event.payload?.innings;
+    if (!inn) return prevData;
+    return applyScorecardPayloadToCentre(prevData, { summary: inn });
+  }
+
+  if (event.type === 'MATCH_STATUS_CHANGED') {
+    const status = event.payload?.status || prevData.match.status;
+    return {
+      ...prevData,
+      match: {
+        ...prevData.match,
+        status,
+        equation:
+          event.payload?.resultDescription || prevData.match.equation,
+        statusNote:
+          event.payload?.resultDescription || prevData.match.statusNote,
+      },
+    };
+  }
+
+  return prevData;
+}
+
+/**
+ * Applies a WebSocket match event onto a compact match card (Home Hero & Live Hub).
+ */
