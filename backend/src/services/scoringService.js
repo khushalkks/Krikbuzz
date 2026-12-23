@@ -187,6 +187,188 @@ export async function submitDelivery({
       }
     }
 
-    return null;
+    if (innings.wickets >= 10) {
+      throw new ApiError(
+        'All 10 wickets have already fallen in this innings',
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
+
+    const requestedPlayerIds = Array.from(
+      new Set(
+        [
+          payload.striker,
+          payload.nonStriker,
+          payload.bowler,
+          payload.dismissedPlayer,
+          payload.fielder,
+        ].filter(Boolean)
+      )
+    );
+
+    const requestPlayers = await Player.find({
+      _id: { $in: requestedPlayerIds },
+    }).session(session);
+
+    const requestPlayersById = {};
+    for (const player of requestPlayers) {
+      requestPlayersById[String(player._id)] = player;
+    }
+
+    for (const reqId of requestedPlayerIds) {
+      if (!requestPlayersById[String(reqId)]) {
+        throw new ApiError(
+          `Referenced player not found: ${reqId}`,
+          HTTP_STATUS.NOT_FOUND
+        );
+      }
+    }
+
+    const battingTeamId = String(innings.battingTeam);
+    const bowlingTeamId = String(innings.bowlingTeam);
+
+    if (String(requestPlayersById[String(payload.striker)].team) !== battingTeamId) {
+      throw new ApiError(
+        'striker must belong to the batting team',
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
+    if (
+      String(requestPlayersById[String(payload.nonStriker)].team) !== battingTeamId
+    ) {
+      throw new ApiError(
+        'nonStriker must belong to the batting team',
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
+    if (String(requestPlayersById[String(payload.bowler)].team) !== bowlingTeamId) {
+      throw new ApiError(
+        'bowler must belong to the bowling team',
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
+    if (
+      payload.fielder &&
+      String(requestPlayersById[String(payload.fielder)].team) !== bowlingTeamId
+    ) {
+      throw new ApiError(
+        'fielder must belong to the bowling team',
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
+
+    const evaluation = validateAndComputeDelivery(payload, innings.legalBalls);
+    const previousState = buildInningsStateSnapshot(innings);
+
+    const updatedMatch = await Match.findOneAndUpdate(
+      { _id: matchId },
+      {
+        $inc: { nextSequenceNumber: 1 },
+        ...(match.currentInnings === 0
+          ? { $set: { currentInnings: innings.inningsNumber } }
+          : {}),
+      },
+      { new: true, session }
+    );
+
+    const sequenceNumber = updatedMatch.nextSequenceNumber;
+    const latestInningsBall = await Ball.findOne({ innings: inningsId })
+      .sort({ inningsBallNumber: -1 })
+      .session(session);
+    const inningsBallNumber = (latestInningsBall?.inningsBallNumber || 0) + 1;
+
+    const commentaryText =
+      payload.commentary && payload.commentary.trim().length > 0
+        ? payload.commentary.trim()
+        : buildDefaultCommentary(
+            {
+              ...evaluation,
+              striker: payload.striker,
+              bowler: payload.bowler,
+              fielder: payload.fielder,
+            },
+            requestPlayersById
+          );
+
+    const [createdBall] = await Ball.create(
+      [
+        {
+          match: matchId,
+          innings: inningsId,
+          sequenceNumber,
+          inningsBallNumber,
+          overNumber: evaluation.overNumber,
+          deliveryNumber: evaluation.deliveryNumber,
+          striker: payload.striker,
+          nonStriker: payload.nonStriker,
+          bowler: payload.bowler,
+          batterRuns: evaluation.batterRuns,
+          extras: evaluation.extras,
+          totalRuns: evaluation.totalRuns,
+          extraType: evaluation.extraType,
+          isLegalDelivery: evaluation.isLegalDelivery,
+          isWicket: evaluation.isWicket,
+          wicketType: evaluation.wicketType,
+          dismissedPlayer: evaluation.dismissedPlayer,
+          fielder: evaluation.fielder,
+          commentary: commentaryText,
+          nextStriker: evaluation.nextStriker,
+          nextNonStriker: evaluation.nextNonStriker,
+          idempotencyKey: effectiveIdempotencyKey,
+          isUndone: false,
+          createdBy: user.id,
+        },
+      ],
+      { session }
+    );
+
+    const activeBalls = await Ball.find({
+      innings: inningsId,
+      isUndone: { $ne: true },
+    })
+      .sort({ sequenceNumber: 1 })
+      .session(session);
+
+    const allPlayersById = await loadPlayersMap(
+      collectPlayerIdsFromBalls(activeBalls, requestedPlayerIds),
+      session
+    );
+
+    const scorecard = calculateInningsScorecard({
+      innings,
+      balls: activeBalls,
+      playersById: allPlayersById,
+    });
+
+    applyScorecardToInnings(innings, scorecard, payload.bowler);
+    await innings.save({ session });
+
+    const newState = buildInningsStateSnapshot(innings);
+
+    await ScoringAudit.create(
+      [
+        {
+          match: matchId,
+          innings: inningsId,
+          ball: createdBall._id,
+          sequenceNumber,
+          actionType: 'BALL_RECORDED',
+          previousState,
+          newState,
+          performedBy: user.id,
+          reason: commentaryText,
+          timestamp: new Date(),
+        },
+      ],
+      { session }
+    );
+
+    return {
+      deduplicated: false,
+      ball: createdBall,
+      summary: buildInningsSummaryPayload(innings),
+      scorecard,
+    };
   });
 }
+
