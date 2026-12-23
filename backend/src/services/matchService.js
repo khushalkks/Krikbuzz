@@ -1,5 +1,6 @@
 import {
   ALLOWED_MATCH_TRANSITIONS,
+  WS_SERVER_EVENT_TYPES,
 } from '../constants/appConstants.js';
 import { HTTP_STATUS } from '../constants/httpStatus.js';
 import {
@@ -11,7 +12,9 @@ import { Match } from '../models/Match.js';
 import { Team } from '../models/Team.js';
 import { ApiError } from '../utils/ApiError.js';
 import { assertValidObjectId } from '../utils/objectId.js';
+import { enqueueOutboxEvent } from '../utils/outboxHelper.js';
 import { runInTransaction } from '../utils/transaction.js';
+import { notifyOutboxCommitted } from '../websocket/outboxPublisher.js';
 
 const TEAM_POPULATE_FIELDS = 'name shortName country logo primaryColor homeGround';
 
@@ -265,6 +268,8 @@ export async function updateMatch(matchId, payload) {
     );
   }
 
+  const previousStatus = match.status;
+
   for (const key of [
     'title',
     'shortTitle',
@@ -285,7 +290,34 @@ export async function updateMatch(matchId, payload) {
     }
   }
 
-  await match.save();
+  const statusChanged =
+    Boolean(payload.status) && payload.status !== previousStatus;
+
+  if (!statusChanged) {
+    await match.save();
+    return getMatchById(match._id);
+  }
+
+  await runInTransaction(async (session) => {
+    const opts = session ? { session } : {};
+    match.nextSequenceNumber = (Number(match.nextSequenceNumber) || 0) + 1;
+    await match.save(opts);
+
+    await enqueueOutboxEvent({
+      matchId: match._id,
+      sequenceNumber: match.nextSequenceNumber,
+      eventType: WS_SERVER_EVENT_TYPES.MATCH_STATUS_CHANGED,
+      payload: {
+        previousStatus,
+        status: match.status,
+        resultDescription: match.resultDescription || '',
+        winner: match.winner ? String(match.winner) : null,
+      },
+      session,
+    });
+  });
+
+  notifyOutboxCommitted();
   return getMatchById(match._id);
 }
 
