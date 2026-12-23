@@ -574,5 +574,63 @@ export function attachWebSocketServer(
 
   httpServer.on('upgrade', upgradeHandler);
 
-  return { wss, metrics, rooms };
+  const heartbeatTimer = setInterval(() => {
+    for (const ws of wss.clients) {
+      const state = clientStates.get(ws);
+      if (state && state.isAlive === false) {
+        cleanupSocket(ws);
+        ws.terminate();
+        continue;
+      }
+      if (state) state.isAlive = false;
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.ping();
+      }
+    }
+  }, heartbeatIntervalMs);
+
+  if (typeof heartbeatTimer.unref === 'function') {
+    heartbeatTimer.unref();
+  }
+
+  const outboxPublisher = createOutboxPublisher({
+    publishEventFn: broadcastToMatchRoom,
+    metrics,
+    pollIntervalMs,
+  });
+
+  if (startPublisher) {
+    outboxPublisher.start();
+  }
+
+  async function close() {
+    clearInterval(heartbeatTimer);
+    httpServer.off('upgrade', upgradeHandler);
+    await outboxPublisher.stop();
+
+    for (const ws of wss.clients) {
+      try {
+        ws.close(1001, 'Server shutting down');
+      } catch {
+        ws.terminate();
+      }
+    }
+
+    await new Promise((resolve) => {
+      wss.close(() => resolve());
+    });
+
+    rooms.clear();
+    clientStates.clear();
+    metrics.connectedClients = 0;
+  }
+
+  return {
+    wss,
+    metrics,
+    rooms,
+    outboxPublisher,
+    broadcastToMatchRoom,
+    close,
+  };
 }
