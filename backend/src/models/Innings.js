@@ -46,6 +46,13 @@ const inningsSchema = new mongoose.Schema(
       default: 0,
       min: [0, 'extras cannot be negative'],
     },
+    extrasBreakdown: {
+      wides: { type: Number, default: 0, min: 0 },
+      noBalls: { type: Number, default: 0, min: 0 },
+      byes: { type: Number, default: 0, min: 0 },
+      legByes: { type: Number, default: 0, min: 0 },
+      penalty: { type: Number, default: 0, min: 0 },
+    },
     inningsStatus: {
       type: String,
       enum: {
