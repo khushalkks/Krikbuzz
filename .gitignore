@@ -12,6 +12,11 @@ lerna-debug.log*
 .env.*
 !.env.example
 
+# Phase status reports & internal guides (excluded from GitHub)
+FRONTEND_STATUS.md
+BACKEND_STATUS.md
+backend/docs/
+
 node_modules
 dist
 dist-ssr
