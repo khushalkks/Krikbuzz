@@ -1,8 +1,6 @@
-import {
-  ALLOWED_MATCH_TRANSITIONS,
-  WS_SERVER_EVENT_TYPES,
-} from '../constants/appConstants.js';
+import { ALLOWED_MATCH_TRANSITIONS, WS_SERVER_EVENT_TYPES } from '../constants/appConstants.js';
 import { HTTP_STATUS } from '../constants/httpStatus.js';
+import { Ball } from '../models/Ball.js';
 import {
   Innings,
   calculateRunRate,
@@ -11,6 +9,7 @@ import {
 import { Match } from '../models/Match.js';
 import { Team } from '../models/Team.js';
 import { ApiError } from '../utils/ApiError.js';
+import { resolveMatchObjectId } from '../utils/matchResolver.js';
 import { assertValidObjectId } from '../utils/objectId.js';
 import { enqueueOutboxEvent } from '../utils/outboxHelper.js';
 import { runInTransaction } from '../utils/transaction.js';
@@ -56,6 +55,7 @@ async function attachInningsSummaries(matches) {
     const obj = typeof m.toObject === 'function' ? m.toObject() : { ...m };
     return {
       ...obj,
+      id: obj.externalSource === 'demo' && obj.externalId === 'demo' ? 'demo' : String(obj._id),
       inningsSummary: inningsByMatch.get(String(m._id)) || [],
     };
   });
@@ -121,7 +121,7 @@ export async function getLiveMatches() {
     .populate('teamB', TEAM_POPULATE_FIELDS)
     .populate('tossWinner', 'name shortName')
     .populate('winner', 'name shortName')
-    .sort({ startTime: -1 });
+    .sort({ isDemo: 1, startTime: -1 });
 
   return attachInningsSummaries(rawMatches);
 }
@@ -130,14 +130,14 @@ export async function getUpcomingMatches() {
   const rawMatches = await Match.find({ status: 'UPCOMING' })
     .populate('teamA', TEAM_POPULATE_FIELDS)
     .populate('teamB', TEAM_POPULATE_FIELDS)
-    .sort({ startTime: 1 });
+    .sort({ isDemo: 1, startTime: 1 });
 
   return attachInningsSummaries(rawMatches);
 }
 
 export async function getMatchById(matchId) {
-  assertValidObjectId(matchId, 'matchId');
-  const match = await Match.findById(matchId)
+  const resolvedId = await resolveMatchObjectId(matchId, 'matchId');
+  const match = await Match.findById(resolvedId)
     .populate('teamA', TEAM_POPULATE_FIELDS)
     .populate('teamB', TEAM_POPULATE_FIELDS)
     .populate('tossWinner', 'name shortName')
@@ -152,8 +152,8 @@ export async function getMatchById(matchId) {
 }
 
 export async function getMatchScorecard(matchId) {
-  assertValidObjectId(matchId, 'matchId');
-  const match = await Match.findById(matchId)
+  const resolvedId = await resolveMatchObjectId(matchId, 'matchId');
+  const match = await Match.findById(resolvedId)
     .populate('teamA', TEAM_POPULATE_FIELDS)
     .populate('teamB', TEAM_POPULATE_FIELDS)
     .populate('tossWinner', 'name shortName')
@@ -163,7 +163,7 @@ export async function getMatchScorecard(matchId) {
     throw new ApiError('Match not found', HTTP_STATUS.NOT_FOUND);
   }
 
-  const inningsDocs = await Innings.find({ match: matchId })
+  const inningsDocs = await Innings.find({ match: resolvedId })
     .populate('battingTeam', TEAM_POPULATE_FIELDS)
     .populate('bowlingTeam', TEAM_POPULATE_FIELDS)
     .sort({ inningsNumber: 1 });
@@ -171,6 +171,53 @@ export async function getMatchScorecard(matchId) {
   return {
     match,
     innings: inningsDocs.map(formatInningsSummary),
+  };
+}
+
+export async function getMatchBallsSince(matchId, { since = null, limit = 200 } = {}) {
+  const resolvedId = await resolveMatchObjectId(matchId, 'matchId');
+  const match = await Match.findById(resolvedId).select('_id nextSequenceNumber');
+  if (!match) {
+    throw new ApiError('Match not found', HTTP_STATUS.NOT_FOUND);
+  }
+
+  const filter = {
+    match: resolvedId,
+    isUndone: { $ne: true },
+  };
+  if (since !== null && since !== undefined && since !== '') {
+    const sinceNum = Number(since);
+    if (!Number.isInteger(sinceNum) || sinceNum < 0) {
+      throw new ApiError(
+        'since must be a non-negative integer sequence number',
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
+    filter.sequenceNumber = { $gt: sinceNum };
+  }
+
+  const safeLimit = Math.min(500, Math.max(1, Number(limit) || 200));
+  const rawBalls = await Ball.find(filter)
+    .populate('striker', 'fullName shortName')
+    .populate('nonStriker', 'fullName shortName')
+    .populate('bowler', 'fullName shortName')
+    .sort({ sequenceNumber: 1 })
+    .limit(safeLimit);
+
+  const balls = rawBalls.map((b) => {
+    const obj = typeof b.toObject === 'function' ? b.toObject() : { ...b };
+    return {
+      ...obj,
+      seq: obj.sequenceNumber,
+    };
+  });
+
+  return {
+    matchId: String(matchId),
+    resolvedMatchId: resolvedId,
+    latestSequence: Number(match.nextSequenceNumber) || 0,
+    count: balls.length,
+    balls,
   };
 }
 
