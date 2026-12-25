@@ -152,6 +152,7 @@ export async function updateInnings(inningsId, payload) {
 
   const previousStatus = innings.inningsStatus;
   let emittedLifecycleEvent = false;
+  let statusTransitioned = false;
 
   await runInTransaction(async (session) => {
     const saveOpts = session ? { session } : {};
@@ -170,7 +171,7 @@ export async function updateInnings(inningsId, payload) {
 
     await innings.save(saveOpts);
 
-    const statusTransitioned =
+    statusTransitioned =
       Boolean(payload.inningsStatus) && payload.inningsStatus !== previousStatus;
 
     let outboxType = null;
@@ -246,6 +247,21 @@ export async function updateInnings(inningsId, payload) {
 
   if (emittedLifecycleEvent) {
     notifyOutboxCommitted();
+  }
+
+  if (
+    statusTransitioned &&
+    ['COMPLETED', 'DECLARED'].includes(payload.inningsStatus)
+  ) {
+    Promise.resolve()
+      .then(() => import('../modules/ai/ai.analysis.service.js'))
+      .then(({ generateMatchSummary }) =>
+        generateMatchSummary({
+          matchId: String(innings.match),
+          summaryType: 'INNINGS_BREAK',
+        })
+      )
+      .catch(() => {});
   }
 
   const updated = await Innings.findById(innings._id)
