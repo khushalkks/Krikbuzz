@@ -5,7 +5,8 @@ import { delayWithSignal } from './serviceUtils';
 export async function fetchLatestNews({ category = 'ALL', limit = 4, signal } = {}) {
   if (isBackendConfigured()) {
     const query = new URLSearchParams({ category, limit: String(limit) });
-    return apiRequest(`/news?${query.toString()}`, { signal });
+    const data = await apiRequest(`/news?${query.toString()}`, { signal });
+    return Array.isArray(data) ? data : data?.articles || [];
   }
   await delayWithSignal(200, signal);
   const filtered =

@@ -171,7 +171,33 @@ export async function fetchUpcomingMatches({ signal } = {}) {
 }
 
 export async function fetchPredictionHighlight({ signal } = {}) {
-  // Predictions backend endpoints belong to Phase 4+; keep mock highlight until Phase 4
+  if (isBackendConfigured()) {
+    const liveData = await apiRequest('/matches/live', { signal });
+    const firstLive = liveData?.matches?.[0];
+    if (!firstLive) return null;
+
+    const matchId = String(firstLive._id || firstLive.id);
+    const activeRes = await apiRequest(
+      `/predictions/matches/${encodeURIComponent(matchId)}/active`,
+      { signal }
+    ).catch(() => null);
+    const openRound = activeRes?.rounds?.[0];
+    if (!openRound) return null;
+
+    return {
+      id: String(openRound._id || openRound.id),
+      matchId,
+      matchLabel: `${firstLive.shortTitle || firstLive.title} • Over ${openRound.overNumber}`,
+      question: openRound.question,
+      rewardPool: '10 pts / Over',
+      activePlayers: openRound.totalParticipants || 0,
+      topAccuracy: `${openRound.status || 'OPEN'}`,
+      options: (openRound.options || []).map((opt) => ({
+        id: opt.value || opt.id,
+        label: opt.label,
+      })),
+    };
+  }
   await delayWithSignal(120, signal);
   return structuredClone(MOCK_PREDICTION_HIGHLIGHT);
 }
@@ -229,8 +255,17 @@ function buildOverAnalyticsSeries(matchDoc, inningsDocs = [], scorecardsById = {
 export async function fetchMatchCentreData(matchId, { signal } = {}) {
   if (isBackendConfigured()) {
     try {
+      let targetMatchId = matchId;
+      if (!targetMatchId || targetMatchId === 'ind-aus-t20-live') {
+        const featured = await fetchFeaturedMatch({ signal });
+        if (!featured?.id) {
+          return null;
+        }
+        targetMatchId = featured.id;
+      }
+
       const data = await apiRequest(
-        `/matches/${encodeURIComponent(matchId)}/scorecard`,
+        `/matches/${encodeURIComponent(targetMatchId)}/scorecard`,
         { signal }
       );
       if (!data?.match) return null;
@@ -245,7 +280,7 @@ export async function fetchMatchCentreData(matchId, { signal } = {}) {
         inningsList.map(async (inn) => {
           try {
             const res = await apiRequest(
-              `/matches/${encodeURIComponent(matchId)}/innings/${encodeURIComponent(inn._id)}/scorecard`,
+              `/matches/${encodeURIComponent(targetMatchId)}/innings/${encodeURIComponent(inn._id)}/scorecard`,
               { signal }
             );
             return [String(inn._id), res?.scorecard || null];
@@ -260,7 +295,7 @@ export async function fetchMatchCentreData(matchId, { signal } = {}) {
       if (activeInnings) {
         try {
           const ballsRes = await apiRequest(
-            `/matches/${encodeURIComponent(matchId)}/innings/${encodeURIComponent(activeInnings._id)}/balls?limit=24&order=desc`,
+            `/matches/${encodeURIComponent(targetMatchId)}/innings/${encodeURIComponent(activeInnings._id)}/balls?limit=24&order=desc`,
             { signal }
           );
           activeBalls = ballsRes?.balls || [];
@@ -410,10 +445,11 @@ export async function fetchMatchCentreData(matchId, { signal } = {}) {
 
   await delayWithSignal(180, signal);
 
+  const targetMockId = matchId || MOCK_FEATURED_MATCH.id;
   const match =
-    MOCK_FEATURED_MATCH.id === matchId
+    MOCK_FEATURED_MATCH.id === targetMockId
       ? MOCK_FEATURED_MATCH
-      : MOCK_LIVE_MATCHES.find((m) => m.id === matchId) || null;
+      : MOCK_LIVE_MATCHES.find((m) => m.id === targetMockId) || null;
 
   if (!match) {
     return null;

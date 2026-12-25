@@ -213,13 +213,13 @@ export function HeroMatchSection({
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
                     <p className="font-bold text-[#0F172A]">
-                      {match.nonStriker.name}
+                      {match.nonStriker?.name || 'Partner'}
                     </p>
                     <p className="mt-0.5 font-mono font-semibold tabular-nums text-[#0F172A]">
-                      {match.nonStriker.runs} ({match.nonStriker.balls})
+                      {match.nonStriker?.runs ?? 0} ({match.nonStriker?.balls ?? 0})
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#475569]">
-                      SR {match.nonStriker.strikeRate}
+                      SR {match.nonStriker?.strikeRate ?? '0.00'}
                     </p>
                   </div>
                 </div>

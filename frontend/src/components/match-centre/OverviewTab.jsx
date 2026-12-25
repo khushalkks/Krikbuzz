@@ -1,7 +1,28 @@
 import { Activity, CloudSun, ShieldCheck } from 'lucide-react';
 import { Card } from '../common/Card';
 
+function formatPartnershipLabel(partnership, homeCode, awayCode) {
+  if (!partnership) {
+    return `${homeCode} vs ${awayCode}`;
+  }
+  if (typeof partnership === 'string') {
+    return partnership;
+  }
+  if (typeof partnership === 'object') {
+    const runs = partnership.runs ?? 0;
+    const balls = partnership.balls ?? 0;
+    return `${runs} (${balls} balls)`;
+  }
+  return `${homeCode} vs ${awayCode}`;
+}
+
 export function OverviewTab({ match, details }) {
+  const partnershipLabel = formatPartnershipLabel(
+    match.partnership,
+    match.homeTeam.code,
+    match.awayTeam.code
+  );
+
   return (
     <div className="grid gap-4 md:grid-cols-3">
       <Card tint="emerald" className="p-5 space-y-2">
@@ -10,7 +31,7 @@ export function OverviewTab({ match, details }) {
           Partnership & Momentum
         </div>
         <p className="font-display text-xl font-bold text-[#0F172A]">
-          {match.partnership || `${match.homeTeam.code} vs ${match.awayTeam.code}`}
+          {partnershipLabel}
         </p>
         <p className="text-sm text-[#475569]">{details.momentumSummary}</p>
       </Card>

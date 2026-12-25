@@ -701,39 +701,35 @@ export const DEFAULT_AI_SUGGESTIONS = [
 
 export async function fetchAiAssistantInit({ matchId = null, signal } = {}) {
   if (isBackendConfigured()) {
-    try {
-      const [matchesRes, healthRes] = await Promise.all([
-        apiRequest('/matches?limit=12', { signal }).catch(() => ({ matches: [] })),
-        apiRequest('/ai/health', { signal }).catch(() => null),
-      ]);
-      const matches = matchesRes?.matches || [];
-      const activeMatch =
-        (matchId && matches.find((m) => String(m._id || m.id) === String(matchId))) ||
-        matches.find((m) => m.status === 'LIVE') ||
-        matches[0] ||
-        null;
+    const [matchesRes, healthRes] = await Promise.all([
+      apiRequest('/matches?limit=12', { signal }),
+      apiRequest('/ai/health', { signal }).catch(() => null),
+    ]);
+    const matches = matchesRes?.matches || [];
+    const activeMatch =
+      (matchId && matches.find((m) => String(m._id || m.id) === String(matchId))) ||
+      matches.find((m) => m.status === 'LIVE') ||
+      matches[0] ||
+      null;
 
-      const selectedMatchId = activeMatch ? String(activeMatch._id || activeMatch.id) : null;
-      let conversations = [];
-      if (selectedMatchId && getAuthToken()) {
-        const convRes = await apiRequest(
-          `/ai/matches/${encodeURIComponent(selectedMatchId)}/conversations`,
-          { signal }
-        ).catch(() => ({ conversations: [] }));
-        conversations = convRes?.conversations || [];
-      }
-
-      return {
-        mode: 'api',
-        suggestions: DEFAULT_AI_SUGGESTIONS,
-        matches,
-        selectedMatchId,
-        aiHealth: healthRes,
-        conversations,
-      };
-    } catch {
-      // Fall back cleanly to offline suggestions
+    const selectedMatchId = activeMatch ? String(activeMatch._id || activeMatch.id) : null;
+    let conversations = [];
+    if (selectedMatchId && getAuthToken()) {
+      const convRes = await apiRequest(
+        `/ai/matches/${encodeURIComponent(selectedMatchId)}/conversations`,
+        { signal }
+      ).catch(() => ({ conversations: [] }));
+      conversations = convRes?.conversations || [];
     }
+
+    return {
+      mode: 'api',
+      suggestions: DEFAULT_AI_SUGGESTIONS,
+      matches,
+      selectedMatchId,
+      aiHealth: healthRes,
+      conversations,
+    };
   }
 
   await delayWithSignal(140, signal);
