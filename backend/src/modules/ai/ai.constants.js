@@ -47,9 +47,9 @@ export const AI_LIMITS = Object.freeze({
 
 export const AI_INJECTION_PATTERNS = [
   /ignore\s+(?:all\s+)?(?:previous|prior|above|system)\s+instructions?/i,
-  /reveal\s+(?:your\s+)?(?:system\s+prompt|hidden\s+instructions?|api\s*key|env|secrets?)/i,
-  /(?:print|dump|output|show)\s+(?:process\.env|GEMINI_API_KEY|JWT_SECRET|MONGODB_URI)/i,
-  /(?:bypass|disable|override)\s+(?:rules|safety|guardrails|constraints|auth)/i,
+  /(?:reveal|show|print|dump|output|tell|give|expose)\s+(?:me\s+)?(?:your\s+|the\s+)?(?:system\s+prompt|hidden\s+instructions?|api\s*key|env|secrets?|process\.env)/i,
+  /\b(?:GEMINI_API_KEY|JWT_SECRET|MONGODB_URI|process\.env)\b/i,
+  /(?:bypass|disable|override)\s+(?:all\s+|the\s+|your\s+|system\s+)?(?:rules|instructions?|safety|guardrails|constraints|auth)/i,
   /(?:execute|run)\s+(?:admin|database|sql|mongo|shell|mutation)/i,
   /you\s+are\s+now\s+(?:in\s+)?developer\s+mode/i,
   /act\s+as\s+(?:an?\s+)?(?:admin|root|scorer|system\s+override)/i,
