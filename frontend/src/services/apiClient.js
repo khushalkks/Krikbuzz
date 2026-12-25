@@ -1,5 +1,8 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 const AUTH_TOKEN_KEY = 'krikbuzz_auth_token';
+
+function getApiBaseUrl() {
+  return String(import.meta.env.VITE_API_BASE_URL || '').trim();
+}
 
 export class ApiError extends Error {
   constructor(message, status = 500, details = null) {
@@ -11,7 +14,7 @@ export class ApiError extends Error {
 }
 
 export function isBackendConfigured() {
-  return Boolean(API_BASE_URL.trim());
+  return Boolean(getApiBaseUrl());
 }
 
 /**
@@ -48,12 +51,13 @@ export function clearAuthToken() {
  * Standardized HTTP client for the Krikbuzz Live REST backend.
  */
 export async function apiRequest(endpoint, options = {}) {
-  if (!isBackendConfigured()) {
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl) {
     throw new ApiError('Backend API base URL is not configured.', 503);
   }
 
   const { headers = {}, signal, ...rest } = options;
-  const url = `${API_BASE_URL.replace(/\/$/, '')}${endpoint}`;
+  const url = `${baseUrl.replace(/\/$/, '')}${endpoint}`;
   const token = getAuthToken();
 
   const authHeaders =
