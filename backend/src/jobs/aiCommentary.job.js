@@ -6,6 +6,19 @@ import { AI_PROMPT_VERSION } from '../modules/ai/ai.constants.js';
 import { AICommentary } from '../modules/ai/ai.model.js';
 
 const pendingTimers = new Set();
+const jobStats = {
+  scheduledCount: 0,
+  completedCount: 0,
+  failedCount: 0,
+  lastError: null,
+};
+
+export function getCommentaryJobStats() {
+  return {
+    pendingInMemory: pendingTimers.size,
+    ...jobStats,
+  };
+}
 
 function isCommentaryPersistenceReady() {
   return (
@@ -57,10 +70,17 @@ export function scheduleBallCommentaryJob({
         ballId: String(ballId),
         style,
       });
-    } catch {
-      // Errors are persisted inside AICommentary / Outbox without crashing scoring
+      jobStats.completedCount += 1;
+    } catch (err) {
+      jobStats.failedCount += 1;
+      jobStats.lastError = {
+        at: new Date().toISOString(),
+        message: String(err?.message || 'Commentary job error').slice(0, 160),
+      };
     }
   }, 15);
+
+  jobStats.scheduledCount += 1;
 
   if (typeof timer.unref === 'function') {
     timer.unref();
