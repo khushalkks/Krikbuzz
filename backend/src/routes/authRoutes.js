@@ -25,6 +25,13 @@ router.post(
   register
 );
 
+router.post(
+  '/signup',
+  authRateLimiter,
+  validateRequest(registerSchema),
+  register
+);
+
 router.post('/login', authRateLimiter, validateRequest(loginSchema), login);
 
 router.get('/me', authenticateUser, getMe);
