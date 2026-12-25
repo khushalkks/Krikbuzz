@@ -111,6 +111,20 @@ const matchSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    externalSource: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    externalId: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    externalSyncedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -150,6 +164,13 @@ matchSchema.pre('validate', function validateTeams(next) {
 matchSchema.index({ status: 1, format: 1, startTime: 1 });
 matchSchema.index({ teamA: 1, teamB: 1 });
 matchSchema.index({ tournament: 1, startTime: 1 });
+matchSchema.index(
+  { externalSource: 1, externalId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { externalId: { $type: 'string' } },
+  }
+);
 
 export const Match =
   mongoose.models.Match || mongoose.model('Match', matchSchema);
