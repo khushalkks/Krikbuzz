@@ -58,7 +58,14 @@ export async function optionalAuthenticateUser(req, _res, next) {
   return next();
 }
 
+function normalizeRoleAlias(role) {
+  const upper = String(role || '').trim().toUpperCase();
+  if (upper === 'FAN') return 'USER';
+  return upper;
+}
+
 export function authorizeRoles(...allowedRoles) {
+  const normalizedAllowed = new Set(allowedRoles.map(normalizeRoleAlias));
   return (req, _res, next) => {
     if (!req.user) {
       return next(
@@ -66,7 +73,7 @@ export function authorizeRoles(...allowedRoles) {
       );
     }
 
-    if (!allowedRoles.includes(req.user.role)) {
+    if (!normalizedAllowed.has(normalizeRoleAlias(req.user.role))) {
       return next(
         new ApiError(
           'Forbidden: you do not have permission to perform this action',
