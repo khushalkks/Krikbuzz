@@ -11,7 +11,6 @@ const outboxEventSchema = new mongoose.Schema(
       required: [true, 'eventId is required'],
       unique: true,
       trim: true,
-      index: true,
     },
     matchId: {
       type: mongoose.Schema.Types.ObjectId,
