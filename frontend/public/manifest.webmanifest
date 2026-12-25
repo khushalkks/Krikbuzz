@@ -1,0 +1,16 @@
+{
+  "name": "Krikbuzz Live — Cricket Intelligence & Fan Arena",
+  "short_name": "Krikbuzz Live",
+  "description": "Real-time cricket match centre with ball-by-ball WebSocket feed, next-over predictions, fan chat, and grounded AI intelligence.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F7FB",
+  "theme_color": "#16A34A",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
