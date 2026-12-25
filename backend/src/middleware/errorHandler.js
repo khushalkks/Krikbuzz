@@ -13,7 +13,9 @@ export function notFoundHandler(req, _res, next) {
   );
 }
 
-export function errorHandler(err, _req, res, _next) {
+export function errorHandler(err, req, res, _next) {
+  const requestId = req?.requestId || undefined;
+
   if (err instanceof ZodError) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({
       success: false,
@@ -56,6 +58,19 @@ export function errorHandler(err, _req, res, _next) {
     err?.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR;
 
   const isServerError = statusCode >= HTTP_STATUS.INTERNAL_SERVER_ERROR;
+  if (isServerError && env.nodeEnv !== 'test') {
+    console.error(
+      JSON.stringify({
+        scope: 'error',
+        requestId,
+        statusCode,
+        path: req?.originalUrl,
+        message: err?.message || 'Unexpected internal server error',
+        timestamp: new Date().toISOString(),
+      })
+    );
+  }
+
   const message =
     isServerError && env.nodeEnv === 'production'
       ? 'Internal server error'
