@@ -752,4 +752,107 @@ export async function getUserPredictionStats(userId) {
   };
 }
 
+const BUCKET_ALIAS_MAP = Object.freeze({
+  '0-5': '0_5',
+  '0_5': '0_5',
+  '6-10': '6_10',
+  '6_10': '6_10',
+  '11+': '11_PLUS',
+  '11_plus': '11_PLUS',
+  '11_PLUS': '11_PLUS',
+});
+
+export function normalizePredictionBucket(rawBucket) {
+  const key = String(rawBucket || '').trim();
+  const normalized =
+    BUCKET_ALIAS_MAP[key] || BUCKET_ALIAS_MAP[key.toLowerCase()] || null;
+  if (!normalized) {
+    throw new ApiError(
+      'bucket must be one of 0-5, 6-10, or 11+',
+      HTTP_STATUS.BAD_REQUEST
+    );
+  }
+  return normalized;
+}
+
+/**
+ * Contract endpoint helper for POST /api/matches/:id/predictions
+ * Supports { innings, over, bucket } where bucket is "0-5", "6-10", or "11+".
+ */
+export async function submitMatchOverPrediction({
+  matchId,
+  userId,
+  inningsNumber = null,
+  over,
+  bucket,
+}) {
+  assertValidObjectId(matchId, 'matchId');
+  const selectedBucket = normalizePredictionBucket(bucket);
+  const targetOver = Number(over);
+  if (!Number.isInteger(targetOver) || targetOver < 1) {
+    throw new ApiError(
+      'over must be a positive integer',
+      HTTP_STATUS.BAD_REQUEST
+    );
+  }
+
+  const match = await Match.findById(matchId);
+  if (!match) {
+    throw new ApiError('Match not found', HTTP_STATUS.NOT_FOUND);
+  }
+  if (match.status !== 'LIVE') {
+    throw new ApiError(
+      'Predictions are only accepted while a match is LIVE',
+      HTTP_STATUS.CONFLICT
+    );
+  }
+
+  let innings = null;
+  if (inningsNumber !== undefined && inningsNumber !== null) {
+    innings = await Innings.findOne({
+      match: matchId,
+      inningsNumber: Number(inningsNumber),
+    });
+  } else {
+    innings =
+      (await Innings.findOne({ match: matchId, inningsStatus: 'IN_PROGRESS' })) ||
+      (await Innings.findOne({ match: matchId }).sort({ inningsNumber: -1 }));
+  }
+
+  if (!innings) {
+    throw new ApiError(
+      'Target innings not found for this match',
+      HTTP_STATUS.NOT_FOUND
+    );
+  }
+
+  const ensured = await ensurePredictionRoundInTransaction({
+    match,
+    innings,
+    targetOverNumber: targetOver,
+  });
+
+  const round =
+    ensured.round ||
+    (await PredictionRound.findOne({
+      match: matchId,
+      innings: innings._id,
+      overNumber: targetOver,
+    }));
+
+  if (!round) {
+    throw new ApiError(
+      `Over ${targetOver} has already started or cannot accept predictions`,
+      HTTP_STATUS.CONFLICT
+    );
+  }
+
+  return submitOrUpdatePrediction({
+    roundId: String(round._id),
+    userId,
+    selectedBucket,
+    isEdit: false,
+  });
+}
+
 export { settleRoundInTransaction };
