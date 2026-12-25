@@ -24,10 +24,12 @@ import { voteInChatPoll } from '../services/chatPollService.js';
 import { getMatchScorecard } from '../services/matchService.js';
 import { getInningsScorecard } from '../services/scoringService.js';
 import { consumeWsTicket } from '../services/wsTicketService.js';
+import { resolveMatchObjectId } from '../utils/matchResolver.js';
 import { wsClientMessageSchema } from '../validators/wsValidators.js';
 import { buildServerEvent } from './eventEnvelope.js';
 import { createOutboxPublisher } from './outboxPublisher.js';
 import { createWsMetrics, logWsEvent } from './wsMetrics.js';
+import { createWsPubSubAdapter } from './wsPubSubAdapter.js';
 
 const activeEngines = new Set();
 
@@ -39,6 +41,52 @@ export function getActiveRoomOnlineCount(roomId) {
     if (count > maxCount) maxCount = count;
   }
   return maxCount;
+}
+
+export function getWsHealthSnapshot() {
+  if (activeEngines.size === 0) {
+    return {
+      status: 'standby',
+      activeInstances: 0,
+      connectedClients: 0,
+      activeMatchRooms: 0,
+      activeChatRooms: 0,
+      eventsPublished: 0,
+      publishRetries: 0,
+      publishFailures: 0,
+      replayFailures: 0,
+    };
+  }
+
+  let connectedClients = 0;
+  let activeMatchRooms = 0;
+  let activeChatRooms = 0;
+  let eventsPublished = 0;
+  let publishRetries = 0;
+  let publishFailures = 0;
+  let replayFailures = 0;
+
+  for (const engine of activeEngines) {
+    connectedClients += engine.metrics?.connectedClients || 0;
+    activeMatchRooms += engine.rooms?.size || 0;
+    activeChatRooms += engine.chatRooms?.size || 0;
+    eventsPublished += engine.metrics?.eventsPublished || 0;
+    publishRetries += engine.metrics?.publishRetries || 0;
+    publishFailures += engine.metrics?.publishFailures || 0;
+    replayFailures += engine.metrics?.replayFailures || 0;
+  }
+
+  return {
+    status: publishFailures > 5 ? 'degraded' : 'ok',
+    activeInstances: activeEngines.size,
+    connectedClients,
+    activeMatchRooms,
+    activeChatRooms,
+    eventsPublished,
+    publishRetries,
+    publishFailures,
+    replayFailures,
+  };
 }
 
 function parseAllowedOrigins(clientUrl) {
@@ -111,6 +159,8 @@ export function attachWebSocketServer(
     replayBatchSize = WS_LIMITS.REPLAY_BATCH_SIZE,
     pollIntervalMs = 1500,
     startPublisher = true,
+    redisUrl = env.redisUrl,
+    pubSubBus = null,
   } = {}
 ) {
   const allowedOrigins = parseAllowedOrigins(clientUrl);
@@ -165,6 +215,37 @@ export function attachWebSocketServer(
         state.sentEventIds.delete(oldest);
       }
     }
+
+    if (
+      state?.contractMode &&
+      envelope?.type === WS_SERVER_EVENT_TYPES.BALL_RECORDED
+    ) {
+      const ballObj = envelope.payload?.ball || {};
+      const ballSeq = Number(
+        ballObj.seq ?? ballObj.sequenceNumber ?? envelope.sequenceNumber
+      );
+      if (Number.isInteger(ballSeq)) {
+        if (state.sentBallSeqs.has(ballSeq)) {
+          return false;
+        }
+        state.sentBallSeqs.add(ballSeq);
+      }
+      ws.send(
+        JSON.stringify({
+          type: 'ball',
+          seq: ballSeq,
+          version: envelope.version || 1,
+          eventId: envelope.eventId,
+          matchId: envelope.matchId,
+          sequenceNumber: ballSeq,
+          timestamp: envelope.timestamp,
+          ball: { ...ballObj, seq: ballSeq },
+          payload: envelope.payload,
+        })
+      );
+      return true;
+    }
+
     ws.send(JSON.stringify(envelope));
     return true;
   }
@@ -223,12 +304,25 @@ export function attachWebSocketServer(
     }
   }
 
-  function broadcastEvent(envelope) {
+  function broadcastLocalEvent(envelope) {
     if (envelope?.roomId) {
       broadcastToChatRoom(envelope);
     } else if (envelope?.matchId) {
       broadcastToMatchRoom(envelope);
     }
+  }
+
+  const pubSubAdapter = createWsPubSubAdapter({
+    redisUrl,
+    bus: pubSubBus,
+    onRemoteEvent(envelope) {
+      broadcastLocalEvent(envelope);
+    },
+  });
+
+  function broadcastEvent(envelope) {
+    broadcastLocalEvent(envelope);
+    pubSubAdapter.publish(envelope);
   }
 
   function addSocketToChatRoom(ws, roomId) {
@@ -833,12 +927,116 @@ export function attachWebSocketServer(
     return state.userSummary;
   }
 
-  wss.on('connection', (ws, _req, authContext) => {
+  async function handleContractStreamSubscribe(ws, { rawMatchId, since = null }) {
+    const state = clientStates.get(ws);
+    if (!state) return;
+
+    let resolvedMatchId;
+    try {
+      resolvedMatchId = await resolveMatchObjectId(rawMatchId, 'matchId');
+    } catch (err) {
+      sendError(ws, 'INVALID_MATCH', err?.message || 'Invalid matchId');
+      return;
+    }
+
+    const match = await Match.findById(resolvedMatchId);
+    if (!match) {
+      sendError(ws, 'MATCH_NOT_FOUND', `Match not found: ${rawMatchId}`, resolvedMatchId);
+      return;
+    }
+
+    state.bufferingMatches.set(resolvedMatchId, []);
+    addSocketToRoom(ws, resolvedMatchId);
+
+    const parsedSince =
+      since !== null && since !== undefined && since !== ''
+        ? Number(since)
+        : null;
+    const hasValidSince =
+      parsedSince !== null && Number.isInteger(parsedSince) && parsedSince >= 0;
+
+    try {
+      let lastSentSeq = hasValidSince ? parsedSince : 0;
+
+      if (hasValidSince) {
+        const missedBalls = await Ball.find({
+          match: resolvedMatchId,
+          isUndone: { $ne: true },
+          sequenceNumber: { $gt: parsedSince },
+        })
+          .populate('striker', 'fullName shortName')
+          .populate('nonStriker', 'fullName shortName')
+          .populate('bowler', 'fullName shortName')
+          .sort({ sequenceNumber: 1 });
+
+        for (const ballDoc of missedBalls) {
+          const obj =
+            typeof ballDoc.toObject === 'function'
+              ? ballDoc.toObject()
+              : { ...ballDoc };
+          const seqNum = Number(obj.sequenceNumber);
+          if (!state.sentBallSeqs.has(seqNum)) {
+            state.sentBallSeqs.add(seqNum);
+            ws.send(
+              JSON.stringify({
+                type: 'ball',
+                seq: seqNum,
+                version: 1,
+                matchId: resolvedMatchId,
+                sequenceNumber: seqNum,
+                timestamp: obj.createdAt || new Date().toISOString(),
+                ball: { ...obj, seq: seqNum },
+              })
+            );
+          }
+          if (seqNum > lastSentSeq) lastSentSeq = seqNum;
+        }
+      } else {
+        const snapshot = await buildMatchSnapshotPayload(resolvedMatchId);
+        const watermark = Number(match.nextSequenceNumber) || 0;
+        lastSentSeq = watermark;
+        sendJson(
+          ws,
+          buildServerEvent({
+            type: WS_SERVER_EVENT_TYPES.MATCH_SNAPSHOT,
+            matchId: resolvedMatchId,
+            sequenceNumber: watermark,
+            payload: {
+              ...snapshot,
+              watermarkSequence: watermark,
+              snapshotReason: 'CONTRACT_STREAM_INIT',
+            },
+          })
+        );
+      }
+
+      const buffered = (state.bufferingMatches.get(resolvedMatchId) || [])
+        .filter((e) => Number(e.sequenceNumber || 0) > lastSentSeq)
+        .sort((a, b) => Number(a.sequenceNumber || 0) - Number(b.sequenceNumber || 0));
+      state.bufferingMatches.delete(resolvedMatchId);
+
+      for (const ev of buffered) {
+        sendJson(ws, ev);
+      }
+    } catch (err) {
+      state.bufferingMatches.delete(resolvedMatchId);
+      sendError(
+        ws,
+        'REPLAY_FAILED',
+        err?.message || 'Unable to stream match balls',
+        resolvedMatchId
+      );
+    }
+  }
+
+  wss.on('connection', (ws, _req, authContext, initMeta = {}) => {
     metrics.totalConnectionsAccepted += 1;
     clientStates.set(ws, {
       clientId: crypto.randomUUID(),
       auth: authContext,
       userSummary: null,
+      contractMode: Boolean(initMeta.matchId),
+      sentBallSeqs: new Set(),
       subscribedMatches: new Set(),
       bufferingMatches: new Map(),
       subscribedChatRooms: new Set(),
@@ -847,6 +1045,13 @@ export function attachWebSocketServer(
       isAlive: true,
     });
     metrics.connectedClients = wss.clients.size;
+
+    if (initMeta.matchId) {
+      handleContractStreamSubscribe(ws, {
+        rawMatchId: initMeta.matchId,
+        since: initMeta.since,
+      }).catch(() => {});
+    }
 
     ws.on('pong', () => {
       const st = clientStates.get(ws);
@@ -1081,7 +1286,7 @@ export function attachWebSocketServer(
       }
 
       const origin = String(req.headers.origin || '').trim().replace(/\/$/, '');
-      if (!origin || (allowedOrigins.size > 0 && !allowedOrigins.has(origin))) {
+      if (origin && allowedOrigins.size > 0 && !allowedOrigins.has(origin)) {
         metrics.rejectedOrigins += 1;
         rejectUpgrade(
           socket,
@@ -1091,6 +1296,11 @@ export function attachWebSocketServer(
         );
         return;
       }
+
+      const initMeta = {
+        matchId: reqUrl.searchParams.get('matchId') || null,
+        since: reqUrl.searchParams.get('since'),
+      };
 
       if (wss.clients.size >= maxConnections) {
         metrics.rejectedCapacity += 1;
@@ -1138,7 +1348,7 @@ export function attachWebSocketServer(
       }
 
       wss.handleUpgrade(req, socket, head, (ws) => {
-        wss.emit('connection', ws, req, authContext);
+        wss.emit('connection', ws, req, authContext, initMeta);
       });
     } catch (err) {
       logWsEvent('error', 'ws_upgrade_error', { error: err?.message });
@@ -1191,6 +1401,7 @@ export function attachWebSocketServer(
       activeEngines.delete(engineApi);
       clearInterval(heartbeatTimer);
       httpServer.off('upgrade', upgradeHandler);
+      await pubSubAdapter.close();
       await outboxPublisher.stop();
 
       for (const roomMap of typingByRoom.values()) {
