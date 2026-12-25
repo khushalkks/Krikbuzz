@@ -1,6 +1,6 @@
 import { Activity } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
@@ -22,21 +22,39 @@ import {
 } from '../services/communityService';
 import {
   applyLiveEventToMatchCentre,
+  fetchFeaturedMatch,
   fetchMatchCentreData,
 } from '../services/matchService';
+import { triggerWicketNotification } from '../utils/notifications';
 
 const MATCH_TABS = ['Overview', 'Scorecard', 'Commentary', 'Analytics'];
 const OBJECT_ID_RE = /^[a-fA-F0-9]{24}$/;
 
 export function MatchCentrePage() {
-  const { matchId = 'ind-aus-t20-live' } = useParams();
+  const { matchId: routeMatchId } = useParams();
+  const navigate = useNavigate();
+  const backendEnabled = isBackendConfigured();
+  const matchId = routeMatchId || (backendEnabled ? '' : 'ind-aus-t20-live');
+  const needsLiveResolution =
+    backendEnabled && (!matchId || matchId === 'ind-aus-t20-live');
+
   const [activeTab, setActiveTab] = useState('Overview');
   const [liveState, setLiveState] = useState({ matchId: null, data: null });
   const [aiByMatch, setAiByMatch] = useState({});
 
   const { data: fetchedData, isLoading, error, refetch } = useAsyncData(
-    ({ signal }) => fetchMatchCentreData(matchId, { signal }),
-    [matchId]
+    async ({ signal }) => {
+      if (needsLiveResolution) {
+        const featured = await fetchFeaturedMatch({ signal });
+        if (!featured?.id) {
+          return null;
+        }
+        navigate(`/match/${featured.id}`, { replace: true });
+        return undefined;
+      }
+      return fetchMatchCentreData(matchId, { signal });
+    },
+    [matchId, needsLiveResolution]
   );
 
   const fetchedDataRef = useRef(fetchedData);
@@ -45,7 +63,9 @@ export function MatchCentrePage() {
   }, [fetchedData]);
 
   useEffect(() => {
-    if (!isBackendConfigured() || !OBJECT_ID_RE.test(String(matchId))) {
+    const isResolvableId =
+      OBJECT_ID_RE.test(String(matchId)) || String(matchId) === 'demo';
+    if (!isBackendConfigured() || !isResolvableId) {
       return undefined;
     }
 
@@ -165,6 +185,21 @@ export function MatchCentrePage() {
           },
         }));
         return;
+      }
+
+      if (
+        (event.type === 'BALL_RECORDED' || event.type === 'ball') &&
+        event.payload?.ball?.isWicket
+      ) {
+        const b = event.payload.ball;
+        const sum = event.payload.summary;
+        triggerWicketNotification({
+          matchTitle: fetchedDataRef.current?.match?.shortTitle || 'Live Match',
+          strikerName: b.striker?.shortName || b.striker?.fullName || 'Batter',
+          bowlerName: b.bowler?.shortName || b.bowler?.fullName || 'Bowler',
+          wicketType: b.wicketType,
+          scoreText: sum ? `${sum.totalRuns}/${sum.wickets} (${sum.overs})` : '',
+        });
       }
 
       setLiveState((prev) => {

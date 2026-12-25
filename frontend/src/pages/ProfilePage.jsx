@@ -42,6 +42,7 @@ export function ProfilePage() {
   );
   const [favoriteTeamOverride, setFavoriteTeamOverride] = useState(null);
   const [isSavingTeam, setIsSavingTeam] = useState(false);
+  const [teamSaveError, setTeamSaveError] = useState('');
 
   if (isLoading) return <HeroSkeleton />;
   if (error || !data) {
@@ -72,10 +73,13 @@ export function ProfilePage() {
   const handleTeamChange = async (e) => {
     const nextTeam = e.target.value;
     setIsSavingTeam(true);
+    setTeamSaveError('');
     try {
       await updateUserProfile({ favoriteTeam: nextTeam });
       setFavoriteTeamOverride(nextTeam);
       updateUserState({ favoriteTeam: nextTeam });
+    } catch (err) {
+      setTeamSaveError(err?.message || 'Unable to save favorite team right now.');
     } finally {
       setIsSavingTeam(false);
     }
@@ -109,6 +113,11 @@ export function ProfilePage() {
             <p className="text-sm text-[#475569]">
               {profile.handle} • {activeFavoriteTeam} • {profile.email}
             </p>
+            {teamSaveError && (
+              <p role="alert" className="text-xs font-medium text-rose-600">
+                {teamSaveError}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <div className="flex items-center gap-2">
                 <label

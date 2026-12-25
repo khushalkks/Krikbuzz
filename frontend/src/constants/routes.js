@@ -2,7 +2,7 @@ export const ROUTES = {
   HOME: '/',
   LIVE: '/live',
   MATCH_CENTRE: '/match/:matchId',
-  MATCH_CENTRE_DEFAULT: '/match/ind-aus-t20-live',
+  MATCH_CENTRE_DEFAULT: '/match',
   PREDICTIONS: '/predictions',
   LEADERBOARD: '/leaderboard',
   FAN_ZONE: '/fan-zone',

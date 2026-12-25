@@ -57,6 +57,10 @@ export function App() {
                   path={ROUTES.LIVE}
                   element={<LiveMatchesPage searchQuery={searchQuery} />}
                 />
+                <Route
+                  path={ROUTES.MATCH_CENTRE_DEFAULT}
+                  element={<MatchCentrePage />}
+                />
                 <Route path={ROUTES.MATCH_CENTRE} element={<MatchCentrePage />} />
                 <Route path={ROUTES.PREDICTIONS} element={<PredictionsPage />} />
                 <Route path={ROUTES.LEADERBOARD} element={<LeaderboardPage />} />
