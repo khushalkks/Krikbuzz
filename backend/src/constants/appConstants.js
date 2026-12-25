@@ -174,9 +174,14 @@ export const PREDICTION_ENTRY_STATUSES = Object.freeze([
 
 export const PREDICTION_SCORING_CONFIG = Object.freeze({
   WIN_POINTS: 10,
+  ADJACENT_POINTS: 3,
   LOSS_POINTS: 0,
   VOID_POINTS: 0,
   DEFAULT_WINDOW_SECONDS: 45,
+});
+
+export const SIMULATOR_CONFIG = Object.freeze({
+  INTERVAL_MS: 2500,
 });
 
 export const FORMAT_MAX_OVERS = Object.freeze({
