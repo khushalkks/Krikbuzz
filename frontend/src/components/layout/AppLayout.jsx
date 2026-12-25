@@ -47,7 +47,7 @@ export function AppLayout({ children, onSearch, searchQuery = '' }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FB] text-[#0F172A] flex flex-col">
+    <div className="min-h-screen bg-[#F6F9FE] text-[#0F172A] flex flex-col">
       <Navbar
         onToggleSidebar={handleToggleSidebar}
         isDesktopSidebarOpen={desktopSidebarOpen}

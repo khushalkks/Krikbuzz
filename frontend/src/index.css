@@ -8,7 +8,7 @@
   }
 
   html {
-    background-color: #f4f7fb;
+    background-color: #f6f9fe;
     color: #0f172a;
     scroll-behavior: smooth;
   }
@@ -16,7 +16,7 @@
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: #f4f7fb;
+    background-color: #f6f9fe;
     color: #0f172a;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
@@ -29,22 +29,63 @@
   }
 }
 
+@keyframes floatSlow3d {
+  0%,
+  100% {
+    transform: translate3d(0, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 16px) rotate(1.2deg);
+  }
+}
+
+@keyframes floatReverse3d {
+  0%,
+  100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, 8px, 12px);
+  }
+}
+
 @layer utilities {
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
 
   .editorial-italic {
-    font-family: 'Instrument Serif', 'Playfair Display', Georgia, serif;
+    font-family: 'Instrument Serif', Georgia, serif;
     font-style: italic;
     font-weight: 400;
     letter-spacing: -0.01em;
   }
 
   .soft-card {
-    background-color: #ffffff;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.07);
+    background-color: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.08);
+  }
+
+  .glass-prism {
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.94) 0%,
+      rgba(240, 249, 255, 0.86) 52%,
+      rgba(236, 253, 245, 0.9) 100%
+    );
+    backdrop-filter: blur(18px);
+  }
+
+  .animate-float-3d {
+    animation: floatSlow3d 6s ease-in-out infinite;
+    transform-style: preserve-3d;
+  }
+
+  .animate-float-3d-slow {
+    animation: floatReverse3d 7.5s ease-in-out infinite;
+    transform-style: preserve-3d;
   }
 }
 
@@ -55,7 +96,7 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #eef3f9;
+  background: #eff4fb;
 }
 
 ::-webkit-scrollbar-thumb {
