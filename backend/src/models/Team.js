@@ -41,6 +41,16 @@ const teamSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    externalSource: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    externalId: {
+      type: String,
+      trim: true,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -54,6 +64,13 @@ const teamSchema = new mongoose.Schema(
 );
 
 teamSchema.index({ country: 1 });
+teamSchema.index(
+  { externalSource: 1, externalId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { externalId: { $type: 'string' } },
+  }
+);
 
 export const Team =
   mongoose.models.Team || mongoose.model('Team', teamSchema);
