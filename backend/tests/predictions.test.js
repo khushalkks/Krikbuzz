@@ -895,7 +895,7 @@ describe('Phase 6 Smart Cricket Prediction Engine', () => {
       .get('/api/predictions/me/stats')
       .set('Authorization', `Bearer ${userBToken}`);
     expect(statsB.body.stats).toMatchObject({
-      points: 0,
+      points: 3, // Adjacent bucket ('0_5' next to '6_10') awards 3 pts
       accuracyPercentage: 0,
       currentStreak: 0,
     });
@@ -987,7 +987,7 @@ describe('Phase 6 Smart Cricket Prediction Engine', () => {
 
     expect(stores.rounds.get(round1._id).actualRuns).toBe(10);
     expect(stores.rounds.get(round1._id).actualBucket).toBe('6_10');
-    expect(stores.users.get(userAId).points).toBe(0);
+    expect(stores.users.get(userAId).points).toBe(3); // Adjacent bucket ('0_5' vs '6_10') awards 3 pts
     expect(stores.users.get(userAId).predictionStreak).toBe(0);
 
     // Direct correction changing Over 1 ball back to 0 runs -> reverses loss & awards +10 cleanly!

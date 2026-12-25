@@ -906,7 +906,7 @@ describe('Phase 7 Global Leaderboard, Ranking, Tournaments & Achievement Engine'
     expect(initialGlobal.status).toBe(200);
     expect(initialGlobal.body.entries[0].points).toBe(0);
 
-    // Alice wins Round 1 (match1, in tournament), Bob loses
+    // Alice wins Round 1 (match1, in tournament), Bob predicts adjacent bucket ('0_5' vs '6_10' -> 3 pts)
     const round1 = Array.from(stores.rounds.values()).find((r) => r.overNumber === 1);
     await request(app)
       .post(`/api/predictions/rounds/${round1._id}/submit`)
