@@ -22,7 +22,7 @@ export const registerSchema = z.object({
     .email('Please enter a valid email address'),
   password: z
     .string({ required_error: 'Password is required' })
-    .min(8, 'Password must be at least 8 characters')
+    .min(6, 'Password must be at least 6 characters')
     .max(128, 'Password cannot exceed 128 characters'),
   favoriteTeam: z.string().trim().max(60).optional(),
 });
