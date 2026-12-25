@@ -318,6 +318,7 @@ export async function sendChatMessage({
   parentMessage = null,
   messageType = 'TEXT',
   moderationOptions = {},
+  blockStatusCode = HTTP_STATUS.BAD_REQUEST,
 }) {
   assertValidObjectId(roomId, 'roomId');
   if (parentMessage) {
@@ -401,7 +402,7 @@ export async function sendChatMessage({
     });
     throw new ApiError(
       moderationResult.reason || 'Message blocked by chat safety policy.',
-      HTTP_STATUS.BAD_REQUEST,
+      blockStatusCode,
       {
         code: 'MODERATION_BLOCKED',
         category: moderationResult.category,
@@ -816,4 +817,53 @@ export async function reportChatMessage({
   notifyOutboxCommitted();
 
   return created;
+}
+
+/**
+ * Resolves or auto-provisions the Match chat room and submits a fan message,
+ * enforcing HTTP 422 on AI/policy moderation blocks for the match-chat contract.
+ */
+export async function sendMatchChatMessage({
+  matchId,
+  userId,
+  userRole,
+  text,
+  moderationOptions = {},
+}) {
+  assertValidObjectId(matchId, 'matchId');
+  const match = await Match.findById(matchId);
+  if (!match) {
+    throw new ApiError('Match not found', HTTP_STATUS.NOT_FOUND);
+  }
+
+  let room = await ChatRoom.findOne({ type: 'MATCH_ROOM', match: matchId });
+  if (!room) {
+    try {
+      room = await ChatRoom.create({
+        name: `${match.shortTitle || match.title} Fan Room`,
+        slug: `match-${String(match._id)}`,
+        type: 'MATCH_ROOM',
+        match: match._id,
+        tournament: match.tournament || null,
+        description: `Live supporter discussion for ${match.title}.`,
+        isActive: true,
+        isReadOnly: false,
+      });
+    } catch (err) {
+      if (err?.code === 11000) {
+        room = await ChatRoom.findOne({ type: 'MATCH_ROOM', match: matchId });
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  return sendChatMessage({
+    roomId: String(room._id),
+    userId,
+    userRole,
+    content: text,
+    moderationOptions,
+    blockStatusCode: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+  });
 }
