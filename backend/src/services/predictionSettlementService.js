@@ -31,11 +31,26 @@ function isLeaderboardAndAchievementHookActive() {
   );
 }
 
+const ORDERED_BUCKETS = Object.freeze(['0_5', '6_10', '11_PLUS']);
+
 export function calculateBucketFromRuns(runs = 0) {
   const safeRuns = Math.max(0, Number(runs) || 0);
   if (safeRuns <= 5) return '0_5';
   if (safeRuns <= 10) return '6_10';
   return '11_PLUS';
+}
+
+export function calculateBucketPoints(selectedBucket, actualBucket) {
+  if (!selectedBucket || !actualBucket) return 0;
+  if (selectedBucket === actualBucket) {
+    return PREDICTION_SCORING_CONFIG.WIN_POINTS;
+  }
+  const idxSelected = ORDERED_BUCKETS.indexOf(selectedBucket);
+  const idxActual = ORDERED_BUCKETS.indexOf(actualBucket);
+  if (idxSelected !== -1 && idxActual !== -1 && Math.abs(idxSelected - idxActual) === 1) {
+    return PREDICTION_SCORING_CONFIG.ADJACENT_POINTS ?? 3;
+  }
+  return PREDICTION_SCORING_CONFIG.LOSS_POINTS;
 }
 
 export function computeOverMetricsFromBalls(balls = [], targetOverNumber) {
@@ -269,13 +284,13 @@ export async function settleRoundInTransaction({
   for (const pred of predictions) {
     const prevAward = Number(pred.pointsAwarded) || 0;
     const isWinner = pred.selectedBucket === metrics.actualBucket;
-    const newAward = isWinner ? PREDICTION_SCORING_CONFIG.WIN_POINTS : PREDICTION_SCORING_CONFIG.LOSS_POINTS;
+    const newAward = calculateBucketPoints(pred.selectedBucket, metrics.actualBucket);
     if (isWinner) winnersCount += 1;
 
     const delta = newAward - prevAward;
     if (delta < 0) totalReversed += Math.abs(delta);
     if (newAward > 0 && delta > 0) totalAwarded += delta;
-    else if (prevAward !== newAward && isWinner) totalAwarded += newAward;
+    else if (prevAward !== newAward && newAward > 0) totalAwarded += newAward;
 
     pred.status = isWinner ? 'WON' : 'LOST';
     pred.pointsAwarded = newAward;
