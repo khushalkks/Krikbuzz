@@ -2,6 +2,8 @@ import {
   Bot,
   History,
   MessageSquarePlus,
+  Mic,
+  MicOff,
   RefreshCw,
   RotateCcw,
   Send,
@@ -67,16 +69,25 @@ export function AskAIPage() {
   );
 
   const [prompt, setPrompt] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
   const [isThinking, setIsThinking] = useState(false);
   const [threadsByKey, setThreadsByKey] = useState({});
   const [activeConvId, setActiveConvId] = useState(null);
   const [conversationsOverride, setConversationsOverride] = useState(null);
   const [lastFailedQuestion, setLastFailedQuestion] = useState(null);
   const activeAbortRef = useRef(null);
+  const recognitionRef = useRef(null);
+
+  const SpeechRecognitionCtor =
+    typeof window !== 'undefined'
+      ? window.SpeechRecognition || window.webkitSpeechRecognition
+      : null;
 
   useEffect(() => {
     return () => {
       activeAbortRef.current?.abort();
+      recognitionRef.current?.stop?.();
     };
   }, []);
 
@@ -234,6 +245,39 @@ export function AskAIPage() {
 
   const userPromptsHistory = threads.filter((t) => t.role === 'user');
   const canSubmit = Boolean(prompt.trim()) && !isThinking && (!isApiMode || isAuthenticated);
+
+  const handleToggleVoice = () => {
+    setVoiceError('');
+    if (!SpeechRecognitionCtor) {
+      setVoiceError('Voice input requires Chrome or Edge speech recognition support.');
+      return;
+    }
+    if (isListening) {
+      recognitionRef.current?.stop?.();
+      setIsListening(false);
+      return;
+    }
+    const recognition = new SpeechRecognitionCtor();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (evt) => {
+      const spoken = evt?.results?.[0]?.[0]?.transcript || '';
+      if (spoken.trim()) {
+        setPrompt((prev) => (prev ? `${prev.trim()} ${spoken.trim()}` : spoken.trim()));
+      }
+    };
+    recognition.onerror = () => {
+      setVoiceError('Microphone capture failed or permission was denied.');
+      setIsListening(false);
+    };
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+    recognitionRef.current = recognition;
+    setIsListening(true);
+    recognition.start();
+  };
 
   return (
     <div className="space-y-6">
@@ -485,9 +529,32 @@ export function AskAIPage() {
                 type="text"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Ask about matchups, pitch conditions, or the last over..."
+                placeholder={
+                  isListening
+                    ? 'Listening for your cricket question...'
+                    : 'Ask about matchups, pitch conditions, or the last over...'
+                }
                 className="h-11 flex-1 rounded-xl border border-slate-200 bg-[#F4F7FB] px-4 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#7C3AED] focus:bg-white focus:outline-none"
               />
+              {SpeechRecognitionCtor && (
+                <button
+                  type="button"
+                  onClick={handleToggleVoice}
+                  aria-label={isListening ? 'Stop voice input' : 'Voice Ask the Match'}
+                  title={isListening ? 'Stop listening' : 'Ask with voice'}
+                  className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors ${
+                    isListening
+                      ? 'border-rose-300 bg-rose-50 text-rose-600 animate-pulse'
+                      : 'border-slate-200 bg-slate-50 text-[#475569] hover:border-violet-300 hover:text-[#7C3AED]'
+                  }`}
+                >
+                  {isListening ? (
+                    <MicOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Mic className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              )}
               <Button
                 type="submit"
                 variant="secondary"
@@ -498,6 +565,11 @@ export function AskAIPage() {
                 <span>Ask AI</span>
               </Button>
             </form>
+          )}
+          {voiceError && (
+            <p className="border-t border-rose-100 bg-rose-50 px-4 py-2 text-xs text-rose-600" role="status">
+              {voiceError}
+            </p>
           )}
         </Card>
       </div>

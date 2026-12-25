@@ -1,7 +1,12 @@
 import { motion } from 'framer-motion';
-import { MapPin, Target, Trophy } from 'lucide-react';
+import { Bell, BellRing, MapPin, Target, Trophy } from 'lucide-react';
+import { useState } from 'react';
 import { ROUTES } from '../../constants/routes';
 import { DESIGN_TOKENS } from '../../styles/designTokens';
+import {
+  isNotificationSupported,
+  requestWicketNotificationPermission,
+} from '../../utils/notifications';
 import { Badge } from '../common/Badge';
 import { BallChip } from '../common/BallChip';
 import { Button } from '../common/Button';
@@ -12,6 +17,14 @@ import { TeamFlag } from '../common/TeamFlag';
 export function ScoreboardHeader({ match, socketStatus = 'standby' }) {
   const { homeTeam, awayTeam } = match;
   const hasCreaseTelemetry = Boolean(match.striker && match.bowler);
+  const [notifPermission, setNotifPermission] = useState(() =>
+    isNotificationSupported() ? window.Notification.permission : 'unsupported'
+  );
+
+  const handleToggleAlerts = async () => {
+    const nextPerm = await requestWicketNotificationPermission();
+    setNotifPermission(nextPerm);
+  };
 
   return (
     <motion.section
@@ -33,10 +46,33 @@ export function ScoreboardHeader({ match, socketStatus = 'standby' }) {
             {match.series}
           </span>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569]">
-          <MapPin className="h-3.5 w-3.5 text-[#0284C7]" aria-hidden="true" />
-          {match.venue}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          {notifPermission !== 'unsupported' && (
+            <button
+              type="button"
+              onClick={handleToggleAlerts}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                notifPermission === 'granted'
+                  ? 'border-emerald-200 bg-emerald-50 text-[#15803D]'
+                  : 'border-slate-200 bg-white text-[#475569] hover:border-slate-300 hover:text-[#0F172A]'
+              }`}
+              aria-label="Enable wicket push notifications"
+            >
+              {notifPermission === 'granted' ? (
+                <BellRing className="h-3.5 w-3.5 text-[#16A34A]" aria-hidden="true" />
+              ) : (
+                <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {notifPermission === 'granted' ? 'Wicket Alerts On' : 'Wicket Alerts'}
+              </span>
+            </button>
+          )}
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569]">
+            <MapPin className="h-3.5 w-3.5 text-[#0284C7]" aria-hidden="true" />
+            {match.venue}
+          </span>
+        </div>
       </div>
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
