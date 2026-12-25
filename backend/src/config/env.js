@@ -28,7 +28,7 @@ const envSchema = z.object({
   CLIENT_URL: z.string().default('http://localhost:5173'),
   WS_PATH: z.string().default('/ws'),
   GEMINI_API_KEY: z.string().optional().default(''),
-  GEMINI_MODEL: z.string().trim().min(1).default('gemini-2.5-flash'),
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.5-flash-lite'),
   AI_ENABLED: booleanFlag(true),
   AI_COMMENTARY_ENABLED: booleanFlag(true),
   AI_ANALYSIS_ENABLED: booleanFlag(true),

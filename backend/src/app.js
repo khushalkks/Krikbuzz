@@ -24,6 +24,7 @@ export function createApp({
   const app = express();
   const allowedOrigins = parseCorsOrigins(env.clientUrl);
 
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(
@@ -77,6 +78,15 @@ export function createApp({
   if (enableRateLimiter) {
     app.use('/api', apiRateLimiter);
   }
+
+  app.get('/', (_req, res) => {
+    res.json({
+      success: true,
+      service: 'Krikbuzz Live Backend API',
+      health: '/api/health',
+      websocket: env.wsPath,
+    });
+  });
 
   app.use('/api', apiRoutes);
 

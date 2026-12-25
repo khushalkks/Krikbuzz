@@ -24,10 +24,11 @@ export async function generateMatchSummary({
   provider = geminiProvider,
 } = {}) {
   const context = await buildMatchContext(matchId);
+  const resolvedMatchId = context.matchId;
 
   if (!forceRegenerate) {
     const existing = await AISummaryRecord.findOne({
-      match: matchId,
+      match: resolvedMatchId,
       summaryType,
       contextSequenceNumber: context.sequenceNumber,
       promptVersion: AI_PROMPT_VERSION,
@@ -78,7 +79,7 @@ export async function generateMatchSummary({
 
   try {
     const existing = await AISummaryRecord.findOne({
-      match: matchId,
+      match: resolvedMatchId,
       summaryType,
       contextSequenceNumber: context.sequenceNumber,
       promptVersion: AI_PROMPT_VERSION,
@@ -101,7 +102,7 @@ export async function generateMatchSummary({
       saved = await existing.save();
     } else {
       saved = await AISummaryRecord.create({
-        match: matchId,
+        match: resolvedMatchId,
         summaryType,
         contextSequenceNumber: context.sequenceNumber,
         promptVersion: AI_PROMPT_VERSION,
@@ -125,7 +126,7 @@ export async function generateMatchSummary({
   } catch (err) {
     if (err?.code === 11000) {
       const concurrent = await AISummaryRecord.findOne({
-        match: matchId,
+        match: resolvedMatchId,
         summaryType,
         contextSequenceNumber: context.sequenceNumber,
         promptVersion: AI_PROMPT_VERSION,
@@ -145,9 +146,10 @@ export async function getMatchInsights({
   provider = geminiProvider,
 } = {}) {
   const context = await buildMatchContext(matchId);
+  const resolvedMatchId = context.matchId;
   const cacheKey = aiCacheService.buildKey({
     scope: 'insights',
-    matchId,
+    matchId: resolvedMatchId,
     inningsId: context.innings?.id || 'none',
     sequenceNumber: context.sequenceNumber,
   });
@@ -203,7 +205,7 @@ export async function getMatchInsights({
         generatedAt: new Date().toISOString(),
       };
     },
-    { matchId }
+    { matchId: resolvedMatchId }
   );
 
   return { ...value, cacheHit };
@@ -211,9 +213,10 @@ export async function getMatchInsights({
 
 export async function getMatchAnalysis(matchId) {
   const context = await buildMatchContext(matchId);
+  const resolvedMatchId = context.matchId;
   const cacheKey = aiCacheService.buildKey({
     scope: 'analysis',
-    matchId,
+    matchId: resolvedMatchId,
     inningsId: context.innings?.id || 'none',
     sequenceNumber: context.sequenceNumber,
   });
@@ -284,7 +287,7 @@ export async function getMatchAnalysis(matchId) {
         generatedAt: new Date().toISOString(),
       };
     },
-    { matchId }
+    { matchId: resolvedMatchId }
   );
 
   return { ...value, cacheHit };

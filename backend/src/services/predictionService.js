@@ -13,6 +13,7 @@ import { PredictionRound } from '../models/PredictionRound.js';
 import { Team } from '../models/Team.js';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
+import { resolveMatchObjectId } from '../utils/matchResolver.js';
 import { assertValidObjectId } from '../utils/objectId.js';
 import { runInTransaction } from '../utils/transaction.js';
 import { notifyOutboxCommitted } from '../websocket/outboxPublisher.js';
@@ -430,9 +431,9 @@ export async function cancelAdminPredictionRound(roundId, reason) {
 }
 
 export async function getActiveRoundsForMatch(matchId) {
-  assertValidObjectId(matchId, 'matchId');
+  const resolvedId = await resolveMatchObjectId(matchId, 'matchId');
 
-  const match = await Match.findById(matchId)
+  const match = await Match.findById(resolvedId)
     .populate('teamA', 'name shortName')
     .populate('teamB', 'name shortName');
   if (!match) {
@@ -442,7 +443,7 @@ export async function getActiveRoundsForMatch(matchId) {
   // Lazy server-clock lock sync: if an OPEN round passed locksAt on the server, lock it atomically
   const now = new Date();
   const expiredOpenRounds = await PredictionRound.find({
-    match: matchId,
+    match: resolvedId,
     status: 'OPEN',
     locksAt: { $lte: now },
   });
@@ -464,7 +465,7 @@ export async function getActiveRoundsForMatch(matchId) {
   }
 
   const rounds = await PredictionRound.find({
-    match: matchId,
+    match: resolvedId,
     status: { $in: ['OPEN', 'LOCKED', 'SETTLED'] },
   }).sort({ overNumber: -1 }).limit(10);
 
@@ -786,7 +787,7 @@ export async function submitMatchOverPrediction({
   over,
   bucket,
 }) {
-  assertValidObjectId(matchId, 'matchId');
+  const resolvedId = await resolveMatchObjectId(matchId, 'matchId');
   const selectedBucket = normalizePredictionBucket(bucket);
   const targetOver = Number(over);
   if (!Number.isInteger(targetOver) || targetOver < 1) {
@@ -796,7 +797,7 @@ export async function submitMatchOverPrediction({
     );
   }
 
-  const match = await Match.findById(matchId);
+  const match = await Match.findById(resolvedId);
   if (!match) {
     throw new ApiError('Match not found', HTTP_STATUS.NOT_FOUND);
   }
@@ -810,13 +811,13 @@ export async function submitMatchOverPrediction({
   let innings = null;
   if (inningsNumber !== undefined && inningsNumber !== null) {
     innings = await Innings.findOne({
-      match: matchId,
+      match: resolvedId,
       inningsNumber: Number(inningsNumber),
     });
   } else {
     innings =
-      (await Innings.findOne({ match: matchId, inningsStatus: 'IN_PROGRESS' })) ||
-      (await Innings.findOne({ match: matchId }).sort({ inningsNumber: -1 }));
+      (await Innings.findOne({ match: resolvedId, inningsStatus: 'IN_PROGRESS' })) ||
+      (await Innings.findOne({ match: resolvedId }).sort({ inningsNumber: -1 }));
   }
 
   if (!innings) {

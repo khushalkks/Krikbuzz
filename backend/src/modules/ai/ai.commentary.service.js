@@ -4,6 +4,7 @@ import { env } from '../../config/env.js';
 import { Ball } from '../../models/Ball.js';
 import { Match } from '../../models/Match.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { resolveMatchObjectId } from '../../utils/matchResolver.js';
 import { assertValidObjectId } from '../../utils/objectId.js';
 import { enqueueOutboxEvent } from '../../utils/outboxHelper.js';
 import { notifyOutboxCommitted } from '../../websocket/outboxPublisher.js';
@@ -90,9 +91,9 @@ export async function generateBallCommentary({
   skipStaleCheck = false,
   provider = geminiProvider,
 } = {}) {
-  assertValidObjectId(matchId, 'matchId');
+  const resolvedMatchId = await resolveMatchObjectId(matchId, 'matchId');
 
-  const context = await buildMatchContext(matchId);
+  const context = await buildMatchContext(resolvedMatchId);
 
   let targetBallDoc = null;
   if (ballId) {
@@ -103,7 +104,7 @@ export async function generateBallCommentary({
       .populate('dismissedPlayer', 'fullName shortName');
   } else {
     targetBallDoc = await Ball.findOne({
-      match: matchId,
+      match: resolvedMatchId,
       isUndone: { $ne: true },
     })
       .populate('striker', 'fullName shortName')
@@ -112,7 +113,7 @@ export async function generateBallCommentary({
       .sort({ sequenceNumber: -1 });
   }
 
-  if (!targetBallDoc || String(targetBallDoc.match) !== String(matchId)) {
+  if (!targetBallDoc || String(targetBallDoc.match) !== String(resolvedMatchId)) {
     throw new ApiError(
       'No committed delivery found for AI commentary generation',
       HTTP_STATUS.NOT_FOUND
@@ -128,7 +129,7 @@ export async function generateBallCommentary({
 
   const resolvedBallId = String(targetBallDoc._id);
   const ballSeq = Number(targetBallDoc.sequenceNumber) || 1;
-  const idempotencyKey = `comm:${matchId}:${resolvedBallId}:${style}:${AI_PROMPT_VERSION}`;
+  const idempotencyKey = `comm:${resolvedMatchId}:${resolvedBallId}:${style}:${AI_PROMPT_VERSION}`;
 
   const existing = await AICommentary.findOne({ idempotencyKey });
   if (existing && existing.status === 'GENERATED' && !forceRegenerate) {
@@ -167,7 +168,7 @@ export async function generateBallCommentary({
           failureReason: `Match context advanced by ${lag} events beyond delivery #${ballSeq}.`,
         })
       : await AICommentary.create({
-          match: matchId,
+          match: resolvedMatchId,
           innings: hydratedBall.innings,
           ball: resolvedBallId,
           ballSequenceNumber: ballSeq,
@@ -256,7 +257,7 @@ export async function generateBallCommentary({
     savedDoc = await existing.save();
   } else {
     savedDoc = await AICommentary.create({
-      match: matchId,
+      match: resolvedMatchId,
       innings: hydratedBall.innings,
       ball: resolvedBallId,
       ballSequenceNumber: ballSeq,
@@ -279,14 +280,14 @@ export async function generateBallCommentary({
     : WS_SERVER_EVENT_TYPES.AI_COMMENTARY_CREATED;
 
   await emitCommentaryOutboxEvent({
-    matchId,
+    matchId: resolvedMatchId,
     eventType,
     doc: savedDoc,
   });
 
   if (failureReason) {
     await emitCommentaryOutboxEvent({
-      matchId,
+      matchId: resolvedMatchId,
       eventType: WS_SERVER_EVENT_TYPES.AI_COMMENTARY_FAILED,
       doc: {
         ...(typeof savedDoc.toObject === 'function'
@@ -308,9 +309,9 @@ export async function listMatchCommentary(
   matchId,
   { style = null, limit = 24, page = 1 } = {}
 ) {
-  assertValidObjectId(matchId, 'matchId');
+  const resolvedMatchId = await resolveMatchObjectId(matchId, 'matchId');
   const filter = {
-    match: matchId,
+    match: resolvedMatchId,
     status: { $in: ['GENERATED', 'STALE'] },
     ...(style ? { commentaryStyle: style } : {}),
   };
@@ -336,9 +337,9 @@ export async function listMatchCommentary(
 }
 
 export async function getLatestMatchCommentary(matchId) {
-  assertValidObjectId(matchId, 'matchId');
+  const resolvedMatchId = await resolveMatchObjectId(matchId, 'matchId');
   const latest = await AICommentary.findOne({
-    match: matchId,
+    match: resolvedMatchId,
     status: 'GENERATED',
   }).sort({ ballSequenceNumber: -1, createdAt: -1 });
 

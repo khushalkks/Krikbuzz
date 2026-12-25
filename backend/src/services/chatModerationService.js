@@ -178,7 +178,7 @@ export async function evaluateWithAiProvider(
     return null;
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.geminiModel || 'gemini-2.5-flash')}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.geminiModel || 'gemini-3.5-flash-lite')}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const prompt =
     'Classify this cricket fan chat message strictly as JSON with keys: ' +
     'category (HATE_SPEECH|HARASSMENT|THREATS|SEXUAL_CONTENT|SPAM|PERSONAL_INFORMATION|ABUSIVE_LANGUAGE|SCAM_OR_PHISHING|SAFE), ' +

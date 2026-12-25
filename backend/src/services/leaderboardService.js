@@ -7,6 +7,7 @@ import { Tournament } from '../models/Tournament.js';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import { leaderboardCache } from '../utils/leaderboardCache.js';
+import { resolveMatchObjectId } from '../utils/matchResolver.js';
 import { assertValidObjectId } from '../utils/objectId.js';
 import {
   getUserAchievementsProfile,
@@ -491,18 +492,18 @@ export async function getMatchLeaderboard(
     currentUserId = null,
   } = {}
 ) {
-  assertValidObjectId(matchId, 'matchId');
-  const match = await Match.findById(matchId)
+  const resolvedMatchId = await resolveMatchObjectId(matchId, 'matchId');
+  const match = await Match.findById(resolvedMatchId)
     .populate('teamA', 'name shortName')
     .populate('teamB', 'name shortName');
   if (!match) {
     throw new ApiError('Match not found', HTTP_STATUS.NOT_FOUND);
   }
 
-  const cacheKey = `match:${matchId}`;
+  const cacheKey = `match:${resolvedMatchId}`;
   let ranked = leaderboardCache.get(cacheKey);
   if (!ranked) {
-    ranked = await computeScopedPredictionRankedEntries({ matchId });
+    ranked = await computeScopedPredictionRankedEntries({ matchId: resolvedMatchId });
     leaderboardCache.set(cacheKey, ranked);
   }
 

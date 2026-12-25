@@ -1,6 +1,7 @@
 import { env } from '../../config/env.js';
 import { HTTP_STATUS } from '../../constants/httpStatus.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { resolveMatchObjectId } from '../../utils/matchResolver.js';
 import { assertValidObjectId } from '../../utils/objectId.js';
 import { AI_LIMITS } from './ai.constants.js';
 import { buildMatchContext } from './ai.context.builder.js';
@@ -88,18 +89,19 @@ function formatConversationPublic(doc) {
 }
 
 export async function listUserConversations({ userId, matchId }) {
-  assertValidObjectId(matchId, 'matchId');
-  const docs = await AIConversation.find({ userId, matchId })
+  const resolvedMatchId = await resolveMatchObjectId(matchId, 'matchId');
+  const docs = await AIConversation.find({ userId, matchId: resolvedMatchId })
     .sort({ lastActivityAt: -1 })
     .limit(20);
   return docs.map(formatConversationPublic);
 }
 
 export async function createConversation({ userId, matchId, title }) {
-  const context = await buildMatchContext(matchId);
+  const resolvedMatchId = await resolveMatchObjectId(matchId, 'matchId');
+  const context = await buildMatchContext(resolvedMatchId);
   const created = await AIConversation.create({
     userId,
-    matchId,
+    matchId: resolvedMatchId,
     title: sanitizeUntrustedText(title) || `${context.shortTitle || context.title} Q&A`,
     messages: [],
     lastActivityAt: new Date(),
@@ -145,7 +147,7 @@ export async function askMatchQuestion({
   conversationId = null,
   provider = geminiProvider,
 }) {
-  assertValidObjectId(matchId, 'matchId');
+  const resolvedMatchId = await resolveMatchObjectId(matchId, 'matchId');
   aiAskRateLimiter.checkAndRecord(userId);
 
   const cleanQuestion = sanitizeUntrustedText(question);
@@ -153,7 +155,7 @@ export async function askMatchQuestion({
     throw new ApiError('Question cannot be empty', HTTP_STATUS.BAD_REQUEST);
   }
 
-  const context = await buildMatchContext(matchId);
+  const context = await buildMatchContext(resolvedMatchId);
 
   let conv = null;
   if (conversationId) {
@@ -171,7 +173,7 @@ export async function askMatchQuestion({
   } else {
     conv = await AIConversation.create({
       userId,
-      matchId,
+      matchId: resolvedMatchId,
       title: cleanQuestion.slice(0, 70),
       messages: [],
       lastActivityAt: new Date(),

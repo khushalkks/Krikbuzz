@@ -9,7 +9,7 @@ import { Match } from '../../models/Match.js';
 import { Player } from '../../models/Player.js';
 import { calculateInningsScorecard } from '../../services/scoringEngine.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { assertValidObjectId } from '../../utils/objectId.js';
+import { resolveMatchObjectId } from '../../utils/matchResolver.js';
 import { AI_LIMITS } from './ai.constants.js';
 
 function getFormatMaxOvers(format) {
@@ -142,9 +142,9 @@ function computeDotAndBoundaryStats(balls = [], batters = [], bowlers = []) {
  * Authoritative MatchContextBuilder reading strictly from MongoDB & Phase 4 scoring engine.
  */
 export async function buildMatchContext(matchId) {
-  assertValidObjectId(matchId, 'matchId');
+  const resolvedId = await resolveMatchObjectId(matchId, 'matchId');
 
-  const match = await Match.findById(matchId)
+  const match = await Match.findById(resolvedId)
     .populate('teamA', 'name shortName country primaryColor')
     .populate('teamB', 'name shortName country primaryColor')
     .populate('tossWinner', 'name shortName')
@@ -155,7 +155,7 @@ export async function buildMatchContext(matchId) {
     throw new ApiError('Match not found', HTTP_STATUS.NOT_FOUND);
   }
 
-  const inningsDocs = await Innings.find({ match: matchId })
+  const inningsDocs = await Innings.find({ match: resolvedId })
     .populate('battingTeam', 'name shortName')
     .populate('bowlingTeam', 'name shortName')
     .sort({ inningsNumber: 1 });
@@ -175,7 +175,7 @@ export async function buildMatchContext(matchId) {
 
   for (const inn of inningsDocs) {
     const balls = await Ball.find({
-      match: matchId,
+      match: resolvedId,
       innings: inn._id,
       isUndone: { $ne: true },
     })
@@ -282,7 +282,7 @@ export async function buildMatchContext(matchId) {
 
   // Latest ball-by-ball deliveries capped to MAX_RECENT_BALLS
   const recentBallDocs = await Ball.find({
-    match: matchId,
+    match: resolvedId,
     isUndone: { $ne: true },
   })
     .populate('striker', 'fullName shortName')
