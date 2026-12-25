@@ -1,7 +1,9 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
-dotenv.config();
+if (process.env.NODE_ENV !== 'test') {
+  dotenv.config();
+}
 
 const booleanFlag = (defaultValue) =>
   z
@@ -34,6 +36,19 @@ const envSchema = z.object({
   AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(50).max(4096).default(500),
   AI_CACHE_TTL_SECONDS: z.coerce.number().int().min(5).max(86400).default(300),
   AI_MAX_QUESTIONS_PER_MINUTE: z.coerce.number().int().min(1).max(120).default(10),
+  SPORTMONKS_API_TOKEN: z.string().optional().default(''),
+  SPORTMONKS_BASE_URL: z
+    .string()
+    .trim()
+    .default('https://cricket.sportmonks.com/api/v2.0'),
+  SPORTMONKS_SYNC_ENABLED: booleanFlag(false),
+  SPORTMONKS_SYNC_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(10000)
+    .max(3600000)
+    .default(60000),
+  REDIS_URL: z.string().optional().default(''),
 });
 
 export function loadEnv(rawEnv = process.env) {
@@ -65,6 +80,11 @@ export function loadEnv(rawEnv = process.env) {
     aiMaxOutputTokens: parsed.data.AI_MAX_OUTPUT_TOKENS,
     aiCacheTtlSeconds: parsed.data.AI_CACHE_TTL_SECONDS,
     aiMaxQuestionsPerMinute: parsed.data.AI_MAX_QUESTIONS_PER_MINUTE,
+    sportmonksApiToken: parsed.data.SPORTMONKS_API_TOKEN.trim(),
+    sportmonksBaseUrl: parsed.data.SPORTMONKS_BASE_URL.replace(/\/$/, ''),
+    sportmonksSyncEnabled: parsed.data.SPORTMONKS_SYNC_ENABLED,
+    sportmonksSyncIntervalMs: parsed.data.SPORTMONKS_SYNC_INTERVAL_MS,
+    redisUrl: parsed.data.REDIS_URL.trim(),
   });
 }
 
