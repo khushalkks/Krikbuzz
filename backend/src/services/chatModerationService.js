@@ -27,6 +27,7 @@ const PHISHING_LINK_PATTERNS = [
 const SEVERE_THREAT_OR_HATE_PATTERNS = [
   /\b(?:i\s+will\s+kill|kill\s+yourself|murder\s+you|bomb\s+the\s+stadium)\b/i,
   /\b(?:racial\s+slur|hate\s+slur|die\s+scum)\b/i,
+  /\b(?:fuck(?:ing|er|ed)?|shit(?:ty)?|bitch(?:es)?|asshole|bastard|motherfucker|cunt|whore|slut|retard)\b/i,
 ];
 
 const BORDERLINE_ABUSE_PATTERNS = [
@@ -177,7 +178,7 @@ export async function evaluateWithAiProvider(
     return null;
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.geminiModel || 'gemini-2.5-flash')}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const prompt =
     'Classify this cricket fan chat message strictly as JSON with keys: ' +
     'category (HATE_SPEECH|HARASSMENT|THREATS|SEXUAL_CONTENT|SPAM|PERSONAL_INFORMATION|ABUSIVE_LANGUAGE|SCAM_OR_PHISHING|SAFE), ' +
