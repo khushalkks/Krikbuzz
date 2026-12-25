@@ -23,8 +23,9 @@ Krikbuzz Live is a full-stack real-time cricket broadcasting and community intel
 7. [API Reference (REST & WebSocket `/ws`)](#api-reference-rest--websocket-ws)
 8. [Environment Configuration](#environment-configuration)
 9. [Getting Started & Development Commands](#getting-started--development-commands)
-10. [Security, Grounding & Scalability Architecture](#security-grounding--scalability-architecture)
-11. [Verification Results (Tests, Linter & Build)](#verification-results-tests-lint--build)
+10. [Production Deployment (Vercel + Render + Docker)](#production-deployment-vercel--render--docker)
+11. [Security, Grounding & Scalability Architecture](#security-grounding--scalability-architecture)
+12. [Verification Results (Tests, Linter & Build)](#verification-results-tests-lint--build)
 
 ---
 
@@ -222,7 +223,7 @@ erDiagram
 | **Frontend Quality** | Vitest `5.1.2`, React Testing Library `16.3.3`, jsdom `29.1.1`, Oxlint `1.98.0` |
 | **Backend Core** | Node.js (v20+, verified on `v22.13.0`), Express `4.21.2` (ES Modules) |
 | **Database & Real-Time** | Mongoose `8.9.5` (MongoDB Atlas + transactions), native `ws` `8.18.0`, optional Redis Pub/Sub |
-| **External Cricket & AI** | Sportmonks Cricket API v2.0, Google Gemini SDK `@google/genai` `3.12.0` (`gemini-2.5-flash`) |
+| **External Cricket & AI** | Sportmonks Cricket API v2.0, Google Gemini SDK `@google/genai` `3.12.0` (`gemini-3.5-flash-lite`) |
 | **Security & Validation** | Zod `3.24.1`, `jsonwebtoken` `9.0.2`, `bcryptjs` `2.4.3`, Helmet `8.0.0`, CORS `2.8.5`, `express-rate-limit` `7.5.0`, Morgan `1.10.0` |
 | **Backend Testing** | Vitest `3.0.4`, Supertest `7.0.0` |
 
@@ -233,8 +234,10 @@ erDiagram
 ```text
 Criket/
 ├── README.md                                  # Master system overview, flowcharts, setup & API reference
+├── render.yaml                                # Render Blueprint for Krikbuzz Live backend Web Service
 ├── .gitignore                                 # Excludes .env, node_modules, dist & internal status/docs
 ├── frontend/
+│   ├── vercel.json                            # Vercel SPA deep-link rewrites + asset caching headers
 │   ├── .env.example                           # Vite API & WebSocket base URL template
 │   ├── index.html                             # Daylight Studio Google Fonts & PWA manifest link
 │   ├── package.json
@@ -259,6 +262,8 @@ Criket/
 │       ├── pages/                             # HomePage, LiveMatchesPage, MatchCentrePage, PredictionsPage, LeaderboardPage, FanZonePage, AskAIPage (Voice mic), LoginPage, SignupPage, ProfilePage, NotFoundPage
 │       └── test/                              # 11 Vitest + Testing Library integration suites (22 tests)
 └── backend/
+    ├── Dockerfile                             # Production Node 22 Alpine container with /api/health check
+    ├── .dockerignore
     ├── .env.example                           # Environment template (server, MongoDB, JWT, WS, Gemini, Sportmonks & Redis)
     ├── package.json
     ├── README.md                              # Backend developer reference
@@ -349,7 +354,7 @@ JWT_EXPIRES_IN=7d
 CLIENT_URL=http://localhost:5173
 WS_PATH=/ws
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 AI_ENABLED=true
 AI_COMMENTARY_ENABLED=true
 AI_ANALYSIS_ENABLED=true
@@ -413,6 +418,36 @@ Open `http://localhost:5173/` in your browser.
 
 ---
 
+## Production Deployment (Vercel + Render + Docker)
+
+### 1. Deploy Backend (`Render` / `Railway` / `Docker`)
+
+- **Render Blueprint**: Connect the GitHub repository to Render — [`render.yaml`](render.yaml) configures the Node Web Service (`rootDir: backend`, `buildCommand: npm ci`, `startCommand: npm start`, `healthCheckPath: /api/health`).
+- **Docker**:
+  ```bash
+  docker build -t krikbuzz-live-backend ./backend
+  docker run -p 5000:5000 --env-file ./backend/.env krikbuzz-live-backend
+  ```
+- **Required Production Environment Variables**:
+  - `NODE_ENV=production`
+  - `PORT=5000`
+  - `MONGODB_URI=<your-mongodb-atlas-srv-or-replica-set-uri>`
+  - `JWT_SECRET=<64-char-random-secret>`
+  - `CLIENT_URL=https://<your-vercel-domain>.vercel.app` (supports comma-separated origins)
+  - `GEMINI_API_KEY=<your-gemini-api-key>`
+  - `GEMINI_MODEL=gemini-3.5-flash-lite`
+  - Optional: `REDIS_URL` (for multi-instance WS scaling), `SPORTMONKS_API_TOKEN` & `SPORTMONKS_SYNC_ENABLED=true`
+
+### 2. Deploy Frontend (`Vercel`)
+
+- Import the repository in Vercel with **Root Directory** set to `frontend` (Build command `npm run build`, Output directory `dist`).
+- [`frontend/vercel.json`](frontend/vercel.json) handles SPA fallback rewrites so refreshing routes like `/predictions`, `/match/demo`, `/profile`, and `/ask-ai` resolves cleanly without 404 errors.
+- **Required Vercel Environment Variables**:
+  - `VITE_API_BASE_URL=https://<your-backend-domain>/api`
+  - `VITE_WS_URL=wss://<your-backend-domain>/ws`
+
+---
+
 ## Security, Grounding & Scalability Architecture
 
 - **Zero Client Secrets**: Only the stateless JWT travels in `window.sessionStorage`; WebSocket authentication supports short-lived single-use SHA-256 hashed tickets minted via `POST /api/auth/ws-ticket` (long-lived JWTs in WS query parameters are rejected with `401`).
@@ -428,6 +463,6 @@ Open `http://localhost:5173/` in your browser.
 | --- | --- | --- |
 | **Backend Automated Suite** | `cd backend && npm test` | **Passed** — `13/13` test files, **65/65 tests passed** (`auth`, `healthAndApp`, `databaseAndServer`, `matchesAndAdmin`, `scoringEngine`, `scoringApi`, `websocketEngine`, `predictions`, `leaderboard`, `fanZone`, `aiIntelligence`, `sportmonksSync`, `e2eWorkflows` including 50-client WS fan-out `<1s`) |
 | **Frontend Automated Suite** | `cd frontend && npm test` | **Passed** — `11/11` test files, **22/22 tests passed** (`authFlow`, `authValidation`, `useAsyncData`, `useLiveSocket`, `matchServiceAdapter`, `matchCentre`, `predictions`, `leaderboard`, `fanZone`, `aiIntelligence`, `e2eRoutes`) |
-| **Frontend Static Linter** | `cd frontend && npm run lint` | **Passed** — `oxlint` `0` warnings, `0` errors across `75` files |
-| **Frontend Production Build** | `cd frontend && npm run build` | **Passed** — `vite build` bundled `dist/` cleanly with code-split chunks (`index` 280.38 kB) + PWA `sw.js` & `manifest.webmanifest` |
+| **Frontend Static Linter** | `cd frontend && npm run lint` | **Passed** — `oxlint` `0` warnings, `0` errors across `77` files |
+| **Frontend Production Build** | `cd frontend && npm run build` | **Passed** — `vite build` bundled `dist/` cleanly with code-split chunks + PWA `sw.js` & `manifest.webmanifest` |
 | **Live Atlas & Sportmonks Check** | `npm run seed:matches` + live sync | **Passed** — Verified live MongoDB Atlas (`krikbuzz_live`), Sportmonks live fixture ingestion, and non-sensitive `/api/health` |
