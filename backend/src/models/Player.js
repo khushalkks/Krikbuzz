@@ -53,6 +53,16 @@ const playerSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    externalSource: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    externalId: {
+      type: String,
+      trim: true,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -69,6 +79,13 @@ playerSchema.index({ fullName: 1 });
 playerSchema.index(
   { team: 1, fullName: 1 },
   { unique: true, collation: { locale: 'en', strength: 2 } }
+);
+playerSchema.index(
+  { externalSource: 1, externalId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { externalId: { $type: 'string' } },
+  }
 );
 
 export const Player =
