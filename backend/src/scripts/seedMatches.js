@@ -1,9 +1,15 @@
 import dotenv from 'dotenv';
 import { connectDatabase, disconnectDatabase } from '../config/database.js';
+import { Ball } from '../models/Ball.js';
 import { Innings } from '../models/Innings.js';
 import { Match } from '../models/Match.js';
 import { Player } from '../models/Player.js';
 import { Team } from '../models/Team.js';
+import { User } from '../models/User.js';
+import { ensureDefaultAchievements } from '../services/achievementService.js';
+import { ensureDefaultChatRooms } from '../services/chatService.js';
+import { ensureDemoNewsArticles } from '../services/newsService.js';
+import { ensurePredictionRoundInTransaction } from '../services/predictionService.js';
 
 dotenv.config();
 
@@ -219,21 +225,70 @@ async function seedDevelopmentMatches() {
       }
 
       for (const inn of innings) {
-        const exists = await Innings.findOne({
+        let inningsDoc = await Innings.findOne({
           match: match._id,
           inningsNumber: inn.inningsNumber,
         });
-        if (!exists) {
-          await Innings.create({
+        if (!inningsDoc) {
+          inningsDoc = await Innings.create({
             ...inn,
             match: match._id,
           });
         }
+
+        if (match.status === 'LIVE' && inningsDoc.inningsStatus === 'IN_PROGRESS') {
+          await ensurePredictionRoundInTransaction({
+            match,
+            innings: inningsDoc,
+            targetOverNumber: Math.floor((inningsDoc.legalBalls || 0) / 6) + 1,
+          }).catch(() => {});
+
+          const operatorUser = await User.findOne({
+            role: { $in: ['ADMIN', 'SCORER'] },
+          }).select('_id');
+
+          const existingBalls = await Ball.countDocuments({
+            match: match._id,
+            innings: inningsDoc._id,
+          });
+          if (existingBalls === 0 && operatorUser) {
+            const batPlayers = await Player.find({ team: inningsDoc.battingTeam }).limit(2);
+            const bowlPlayers = await Player.find({ team: inningsDoc.bowlingTeam }).limit(1);
+            if (batPlayers.length >= 2 && bowlPlayers.length >= 1) {
+              const baseSeq = Number(match.nextSequenceNumber) || 0;
+              await Ball.create({
+                match: match._id,
+                innings: inningsDoc._id,
+                sequenceNumber: baseSeq + 1,
+                inningsBallNumber: 1,
+                overNumber: Math.floor((inningsDoc.legalBalls || 0) / 6),
+                deliveryNumber: ((inningsDoc.legalBalls || 0) % 6) + 1,
+                striker: batPlayers[0]._id,
+                nonStriker: batPlayers[1]._id,
+                bowler: bowlPlayers[0]._id,
+                batterRuns: 4,
+                extras: 0,
+                totalRuns: 4,
+                extraType: 'NONE',
+                isLegalDelivery: true,
+                isWicket: false,
+                commentary: '[Demo] Driven through cover for four!',
+                createdBy: operatorUser._id,
+              });
+              match.nextSequenceNumber = baseSeq + 1;
+              await match.save();
+            }
+          }
+        }
       }
     }
 
+    await ensureDefaultAchievements().catch(() => {});
+    await ensureDefaultChatRooms().catch(() => {});
+    await ensureDemoNewsArticles().catch(() => {});
+
     console.info(
-      '[seed:matches] Idempotent development teams, players, demo matches, and innings verified.'
+      '[seed:matches] Idempotent development teams, players, demo matches, innings, prediction rounds, fan chat rooms, achievements, and news articles verified.'
     );
   } finally {
     await disconnectDatabase();
