@@ -4,6 +4,14 @@ import app from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { env } from './config/env.js';
 import { recoverPendingCommentaryJobs } from './jobs/aiCommentary.job.js';
+import {
+  startDemoSimulator,
+  stopDemoSimulator,
+} from './jobs/demoSimulator.job.js';
+import {
+  startSportmonksSyncScheduler,
+  stopSportmonksSyncScheduler,
+} from './jobs/sportmonksSync.job.js';
 import { attachWebSocketServer } from './websocket/wsServer.js';
 
 export async function startServer({
@@ -18,6 +26,8 @@ export async function startServer({
   if (dbResult.connected) {
     console.info(`[db] ${dbResult.message}`);
     recoverPendingCommentaryJobs().catch(() => {});
+    startSportmonksSyncScheduler();
+    startDemoSimulator();
   } else if (dbResult.status === 'unconfigured') {
     console.warn(`[db] ${dbResult.message}`);
   } else {
@@ -48,6 +58,9 @@ export async function startServer({
 
 export async function shutdownServer(serverOrHandle, signal = 'SIGTERM') {
   console.info(`[server] Received ${signal}. Shutting down gracefully...`);
+
+  stopSportmonksSyncScheduler();
+  stopDemoSimulator();
 
   const server =
     serverOrHandle && 'server' in serverOrHandle
