@@ -1,5 +1,8 @@
 import { Router } from 'express';
 import { USER_ROLES } from '../constants/appConstants.js';
+import { HTTP_STATUS } from '../constants/httpStatus.js';
+import { getAdminDiagnostics } from '../services/healthService.js';
+import { runSportmonksSync } from '../services/sportmonksSyncService.js';
 import chatAdminRoutes from './chatAdminRoutes.js';
 import {
   createAdminInnings,
@@ -90,6 +93,25 @@ router.use('/chat', chatAdminRoutes);
 
 // All remaining administrative routes strictly enforce ADMIN role
 router.use(authorizeRoles(USER_ROLES.ADMIN));
+
+router.get('/diagnostics', (_req, res) => {
+  res.status(HTTP_STATUS.OK).json(getAdminDiagnostics());
+});
+
+router.post('/sync/sportmonks', async (_req, res, next) => {
+  try {
+    const result = await runSportmonksSync({
+      includeUpcoming: true,
+      forceUpcoming: true,
+    });
+    res.status(HTTP_STATUS.OK).json({
+      success: true,
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Teams
 router.post('/teams', validateRequest(createTeamSchema), createAdminTeam);
