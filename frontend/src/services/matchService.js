@@ -173,26 +173,37 @@ export async function fetchUpcomingMatches({ signal } = {}) {
 export async function fetchPredictionHighlight({ signal } = {}) {
   if (isBackendConfigured()) {
     const liveData = await apiRequest('/matches/live', { signal });
-    const firstLive = liveData?.matches?.[0];
-    if (!firstLive) return null;
+    const liveMatches = liveData?.matches || [];
+    if (liveMatches.length === 0) return null;
 
-    const matchId = String(firstLive._id || firstLive.id);
-    const activeRes = await apiRequest(
-      `/predictions/matches/${encodeURIComponent(matchId)}/active`,
-      { signal }
-    ).catch(() => null);
-    const openRound = activeRes?.rounds?.[0];
-    if (!openRound) return null;
+    const roundChecks = await Promise.all(
+      liveMatches.slice(0, 6).map(async (matchDoc) => {
+        const mId = String(matchDoc._id || matchDoc.id);
+        const activeRes = await apiRequest(
+          `/predictions/matches/${encodeURIComponent(mId)}/active`,
+          { signal }
+        ).catch(() => null);
+        const rounds = activeRes?.rounds || [];
+        const openRound = rounds.find((r) => r.status === 'OPEN') || null;
+        return { matchDoc, mId, openRound, fallbackRound: rounds[0] || null };
+      })
+    );
+
+    const best =
+      roundChecks.find((c) => Boolean(c.openRound)) ||
+      roundChecks.find((c) => Boolean(c.fallbackRound));
+    const chosenRound = best?.openRound || best?.fallbackRound;
+    if (!best || !chosenRound) return null;
 
     return {
-      id: String(openRound._id || openRound.id),
-      matchId,
-      matchLabel: `${firstLive.shortTitle || firstLive.title} • Over ${openRound.overNumber}`,
-      question: openRound.question,
+      id: String(chosenRound._id || chosenRound.id),
+      matchId: best.mId,
+      matchLabel: `${best.matchDoc.shortTitle || best.matchDoc.title} • Over ${chosenRound.overNumber}`,
+      question: chosenRound.question,
       rewardPool: '10 pts / Over',
-      activePlayers: openRound.totalParticipants || 0,
-      topAccuracy: `${openRound.status || 'OPEN'}`,
-      options: (openRound.options || []).map((opt) => ({
+      activePlayers: chosenRound.totalParticipants || 0,
+      topAccuracy: `${chosenRound.status || 'OPEN'}`,
+      options: (chosenRound.options || []).map((opt) => ({
         id: opt.value || opt.id,
         label: opt.label,
       })),

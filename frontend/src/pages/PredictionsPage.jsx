@@ -65,7 +65,7 @@ function computeServerRemainingSeconds(round, nowMs) {
 }
 
 export function PredictionsPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedMatchId = searchParams.get('matchId') || null;
   const backendEnabled = isBackendConfigured();
   const { isAuthenticated, updateUserState } = useAuth();
@@ -75,6 +75,19 @@ export function PredictionsPage() {
       fetchPredictionsOverview({ matchId: requestedMatchId, signal }),
     [requestedMatchId, isAuthenticated]
   );
+
+  const handleSelectPredictionMatch = (nextId) => {
+    setLiveRound(null);
+    setLiveMyPrediction(null);
+    setBucketDraft({ roundId: null, bucket: null });
+    setFeedback(null);
+    setSubmitError(null);
+    if (nextId) {
+      setSearchParams({ matchId: nextId });
+    } else {
+      setSearchParams({});
+    }
+  };
 
   // Mock-mode local interactive state (preserved when VITE_API_BASE_URL is unset)
   const [mockSelected, setMockSelected] = useState(null);
@@ -285,16 +298,47 @@ export function PredictionsPage() {
   }
 
   if (!activeRound) {
+    const selectableMatches = data?.matches || [];
     return (
       <div className="space-y-6">
+        {backendEnabled && selectableMatches.length > 1 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-soft">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+              Switch Live Match
+            </span>
+            <select
+              aria-label="Select match for predictions"
+              value={requestedMatchId || activeMatchId || ''}
+              onChange={(e) => handleSelectPredictionMatch(e.target.value)}
+              className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-[#0F172A] focus:border-[#16A34A] focus:outline-none"
+            >
+              {selectableMatches.map((m) => (
+                <option key={String(m._id)} value={String(m._id)}>
+                  {m.shortTitle || m.title} ({m.status})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <EmptyState
           icon={Target}
           title="No active over prediction round yet"
           description="Live prediction rounds automatically open as soon as a live innings starts."
           action={
-            <Button to={ROUTES.LIVE} variant="primary" size="md">
-              Explore Live Matches
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              {requestedMatchId && (
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => handleSelectPredictionMatch(null)}
+                >
+                  Find Open Prediction Match
+                </Button>
+              )}
+              <Button to={ROUTES.LIVE} variant="outline" size="md">
+                Explore Live Matches
+              </Button>
+            </div>
           }
         />
       </div>
@@ -591,6 +635,20 @@ export function PredictionsPage() {
             <Badge variant="primary">Next-Over Predictions</Badge>
             <LiveStatusBadge status={socketStatus} />
             <Badge variant="ocean">{matchHeadline}</Badge>
+            {(data?.matches || []).length > 1 && (
+              <select
+                aria-label="Select match for predictions"
+                value={activeMatchId || ''}
+                onChange={(e) => handleSelectPredictionMatch(e.target.value)}
+                className="h-8 rounded-xl border border-emerald-200 bg-white px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#16A34A] focus:outline-none"
+              >
+                {(data?.matches || []).map((m) => (
+                  <option key={String(m._id)} value={String(m._id)}>
+                    {m.shortTitle || m.title}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
           <h1 className="font-display text-2xl font-extrabold text-[#0F172A] sm:text-3xl">
             Forecast Over {activeRound.overNumber}.{' '}

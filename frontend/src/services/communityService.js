@@ -115,22 +115,44 @@ export async function fetchMyPredictionStats({ signal } = {}) {
 
 export async function fetchPredictionsOverview({ matchId = null, signal } = {}) {
   if (isBackendConfigured()) {
-    let targetMatchId = matchId;
-    let matchMeta = null;
+    const [liveData, allMatchesData] = await Promise.all([
+      apiRequest('/matches/live', { signal }).catch(() => ({ matches: [] })),
+      apiRequest('/matches?limit=8', { signal }).catch(() => ({ matches: [] })),
+    ]);
 
-    if (!targetMatchId) {
-      const liveData = await apiRequest('/matches/live', { signal });
-      const firstLive = liveData?.matches?.[0];
-      if (firstLive) {
-        targetMatchId = String(firstLive._id);
-        matchMeta = firstLive;
-      } else {
-        const listData = await apiRequest('/matches?limit=1', { signal });
-        const firstAny = listData?.matches?.[0];
-        if (firstAny) {
-          targetMatchId = String(firstAny._id);
-          matchMeta = firstAny;
-        }
+    const candidateMatches = liveData?.matches?.length
+      ? liveData.matches
+      : allMatchesData?.matches || [];
+
+    let targetMatchId = matchId;
+    let matchMeta =
+      candidateMatches.find((m) => String(m._id) === String(matchId)) || null;
+    let preloadedActiveData = null;
+
+    if (!targetMatchId && candidateMatches.length > 0) {
+      const checks = await Promise.all(
+        candidateMatches.slice(0, 6).map(async (m) => {
+          const mId = String(m._id);
+          const active = await fetchActivePredictionRounds(mId, { signal }).catch(
+            () => null
+          );
+          const rounds = active?.rounds || [];
+          const hasOpen = rounds.some((r) => r.status === 'OPEN');
+          const hasLocked = rounds.some((r) => r.status === 'LOCKED');
+          return { m, mId, active, hasOpen, hasLocked, hasAny: rounds.length > 0 };
+        })
+      );
+
+      const best =
+        checks.find((c) => c.hasOpen) ||
+        checks.find((c) => c.hasLocked) ||
+        checks.find((c) => c.hasAny) ||
+        checks[0];
+
+      if (best) {
+        targetMatchId = best.mId;
+        matchMeta = best.m;
+        preloadedActiveData = best.active;
       }
     }
 
@@ -138,6 +160,7 @@ export async function fetchPredictionsOverview({ matchId = null, signal } = {}) 
       return {
         mode: 'live',
         match: null,
+        matches: candidateMatches,
         rounds: [],
         activeRound: null,
         myPrediction: null,
@@ -150,7 +173,9 @@ export async function fetchPredictionsOverview({ matchId = null, signal } = {}) 
       };
     }
 
-    const activeData = await fetchActivePredictionRounds(targetMatchId, { signal });
+    const activeData =
+      preloadedActiveData ||
+      (await fetchActivePredictionRounds(targetMatchId, { signal }));
     const matchInfo = activeData?.match || matchMeta;
     const rounds = activeData?.rounds || [];
     const primaryRound =
@@ -175,6 +200,7 @@ export async function fetchPredictionsOverview({ matchId = null, signal } = {}) 
     return {
       mode: 'live',
       match: matchInfo,
+      matches: candidateMatches,
       rounds,
       activeRound: primaryRound,
       myPrediction,

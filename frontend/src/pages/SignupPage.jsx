@@ -195,7 +195,7 @@ export function SignupPage() {
                       }))
                     }
                     placeholder={field.placeholder}
-                    className={`h-10.5 h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] pl-10 text-sm text-[#0F172A] transition-colors focus:border-[#7C3AED] focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-100 ${
+                    className={`h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] pl-10 text-sm text-[#0F172A] transition-colors focus:border-[#7C3AED] focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-100 ${
                       field.toggleable ? 'pr-10' : 'pr-3.5'
                     }`}
                   />
