@@ -142,7 +142,22 @@ const ballSchema = new mongoose.Schema(
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: [true, 'createdBy user reference is required'],
+      required: [
+        function requiredCreatedBy() {
+          return !this.externalSource;
+        },
+        'createdBy user reference is required',
+      ],
+    },
+    externalSource: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    externalId: {
+      type: String,
+      trim: true,
+      default: null,
     },
   },
   {
